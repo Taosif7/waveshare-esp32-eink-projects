@@ -14,7 +14,7 @@ The glass keeps the last image with no power. The sketch paints once, with a ful
 2. Turns the panel rail off (TCA9554 EXIO0 low) and releases the battery latch (EXIO5 low).
 3. Deep-sleeps the ESP32 with no wake source.
 
-On battery, let go of **PWR** after the refresh (or before — the latch is held until the picture is finished). The board goes dark and the ghat stays. On USB the chip may stay powered; it still will not redraw. A USB wake that falls back into `setup()` sees a flag in RTC memory and leaves the panel alone.
+The battery latch (EXIO5) is raised before anything else, including the USB serial wait. On battery, let go of **PWR** once that latch is up; the board stays on until the picture is finished, then goes dark and the ghat stays. On USB the chip may stay powered; it still will not redraw. A USB wake that falls back into `setup()` sees a flag in RTC memory and leaves the panel alone.
 
 ## Picture
 

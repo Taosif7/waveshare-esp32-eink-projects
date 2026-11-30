@@ -65,12 +65,7 @@ static void park() {
 }
 
 static void show_souvenir() {
-  // Hold the rail before the refresh. On battery, PWR only powers the board
-  // while it is down; the full waveform takes about two seconds.
-  if (!rails_set_retry(1)) {
-    Serial.println("varanasi: TCA9554 did not latch");
-    park();
-  }
+  // Rails are already held. Give the panel supply a moment to settle.
   delay(100);
 
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
@@ -97,17 +92,26 @@ static void show_souvenir() {
 }
 
 void setup() {
-  Serial.begin(115200);
-  delay(200);
-
   if (gShown == kShownMagic) {
     // Already on the glass, rails already down. Do not construct the
     // TCA9554 driver and do not reset the panel: both can power the
     // controller back up and run a blank waveform.
+    Serial.begin(115200);
     Serial.println("varanasi: already shown, staying down");
     park();
   }
 
+  // On battery the board dies when PWR is released, until EXIO5 is high.
+  // Latch before Serial.begin: that call waits for USB and would drop a
+  // short press before a single pixel is drawn.
+  if (!rails_set_retry(1)) {
+    Serial.begin(115200);
+    Serial.println("varanasi: TCA9554 did not latch");
+    park();
+  }
+
+  Serial.begin(115200);
+  delay(200);
   Serial.println("varanasi: paint");
   show_souvenir();
 }
