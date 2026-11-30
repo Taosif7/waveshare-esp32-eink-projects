@@ -14,6 +14,7 @@ Projects for the [Waveshare ESP32-C6-ePaper-1.54](https://www.waveshare.com/esp3
 | [`space-shooter`](space-shooter/) | **Space Shooter** — portrait 64×128 shmup on the SH1106; joystick, fire button, saved scores. Also builds for the ESP32-C3 Super Mini |
 | [`mini-doom`](mini-doom/) | **Mini Doom** — one-level raycasted maze shooter on the SH1106; ESP32-C3 Super Mini, joystick, touch to fire |
 | [`stock-ticker`](stock-ticker/) | **Stock Ticker** — live Yahoo prices, selectable-range chart, 1 s poll over Wi-Fi |
+| [`varanasi-souvenir`](varanasi-souvenir/) | **Welcome to Varanasi** — one-shot ghat picture on the e-paper; the image stays after power-off |
 | [`oled-hello`](oled-hello/) | **OLED Hello** — animated HELLO WORLD on a 4-pin I2C OLED |
 | [`adxl-cube`](adxl-cube/) | **ADXL cube** — wireframe cube on the OLED that tilts with an ADXL345 |
 | [`adxl-tunnel`](adxl-tunnel/) | **ADXL tunnel** — concentric wireframe tunnel on the OLED that steers with an ADXL345 |

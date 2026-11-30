@@ -67,4 +67,5 @@ Reference implementation: `adxl-cube/src/eink_warn.cpp`.
 | `modak-catcher` | Partial refresh during play, full base-plane refresh to clear ghosts. |
 | `dino-game` | Partial refresh at about 1/5 of the browser pace, because a frame is ~0.3 s. |
 | `stock-ticker` | Menu, chart, and settings. Refreshes on a 1 s poll, so most updates are partial. |
+| `varanasi-souvenir` | One full refresh of a still picture, then controller deep sleep and the battery latch drops. Nothing clears the panel on the way down. |
 | `adxl-cube`, `adxl-tunnel`, `adxl-horizon`, `adxl-ridge` | One-shot warning. The moving picture is on the OLED. |

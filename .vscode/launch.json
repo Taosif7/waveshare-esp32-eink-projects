@@ -336,6 +336,22 @@
         "group": "Flash",
         "order": 21
       }
+    },
+    {
+      "name": "varanasi-souvenir",
+      "type": "node",
+      "request": "launch",
+      "preLaunchTask": "flash: varanasi-souvenir",
+      "runtimeArgs": [
+        "-e",
+        "process.exit(0)"
+      ],
+      "console": "internalConsole",
+      "internalConsoleOptions": "neverOpen",
+      "presentation": {
+        "group": "Flash",
+        "order": 22
+      }
     }
   ]
 }
