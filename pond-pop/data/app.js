@@ -275,6 +275,8 @@
   let feathers = [];
   let sidekickT = 0;
   let sidekickHit = false;
+  let heldCount = 0;
+  let heldVariant = 0;
   let flyTime = 0;
   let worldT = 0;
   let popup = null;
@@ -506,6 +508,7 @@
     stateT = 0;
     sidekickT = 0;
     sidekickHit = hit;
+    heldCount = hit ? waveHits : 0;
     sfxSidekick();
   }
 
@@ -545,7 +548,7 @@
       const cx = b.x + DUCK_W * 0.5;
       const cy = b.y + DUCK_H * 0.5;
       const d = Math.hypot(x - cx, y - cy);
-      if (d < 24 && d < bestD) {
+      if (d < 20 && d < bestD) {
         best = b;
         bestD = d;
       }
@@ -557,17 +560,18 @@
       best.stun = 0.28;
       best.vy = 18;
       waveHits++;
+      heldVariant = best.variant || 0;
       birdsHit++;
       const gained = 100 + shots * 20;
       score += gained;
       sfxHit();
       shake = 0.28;
-      hitPop = { x: best.x + 20, y: best.y + 14, t: 0.72 };
-      popup = { x: best.x + 20, y: best.y + 8, text: "+" + gained, t: 0.72 };
+      hitPop = { x: best.x + 16, y: best.y + 12, t: 0.72 };
+      popup = { x: best.x + 16, y: best.y + 6, text: "+" + gained, t: 0.72 };
       for (let i = 0; i < 18; i++) {
         feathers.push({
-          x: best.x + 20,
-          y: best.y + 14,
+          x: best.x + 16,
+          y: best.y + 12,
           vx: (Math.random() - 0.5) * 90,
           vy: -30 - Math.random() * 50,
           life: 0.7 + Math.random() * 0.25,
@@ -662,7 +666,7 @@
 
     if (state === STATE.SIDEKICK) {
       sidekickT += dt;
-      if (sidekickT > 1.9) {
+      if (sidekickT > 2.05) {
         if (birdsLeft <= 0) enterTally();
         else enterFly();
       }
@@ -731,16 +735,7 @@
     for (let y = 196; y < H; y++) {
       for (let x = 0; x < W; x++) buf.set(x, y, buf.pickRamp(x, y, RAMP.bank, 0.25 + (y - 196) / 50));
     }
-    for (let i = 0; i < 16; i++) {
-      const x = 4 + i * 16;
-      const sway = Math.round(Math.sin(worldT * 1.4 + i) * 1.2);
-      for (let y = 178; y < 214; y++) {
-        const xx = x + sway + ((y >> 2) & 1);
-        buf.set(xx, y, RAMP.reed[2]);
-        buf.set(xx + 1, y, RAMP.reed[1]);
-        if (y === 178) buf.set(xx, y, INK);
-      }
-    }
+    drawReeds();
   }
 
   function drawMotes() {
@@ -788,19 +783,58 @@
     blitSprite(rows, pal, x, y, flip);
   }
 
+  function drawReeds() {
+    for (let i = 0; i < 16; i++) {
+      const x = 4 + i * 16;
+      const sway = Math.round(Math.sin(worldT * 1.4 + i) * 1.2);
+      for (let y = 178; y < 214; y++) {
+        const xx = x + sway + ((y >> 2) & 1);
+        buf.set(xx, y, RAMP.reed[2]);
+        buf.set(xx + 1, y, RAMP.reed[1]);
+        if (y === 178) buf.set(xx, y, INK);
+      }
+    }
+  }
+
+  function drawForegroundBank() {
+    drawReeds();
+    for (let y = 214; y < H; y++) {
+      for (let x = 0; x < W; x++) buf.set(x, y, buf.pickRamp(x, y, RAMP.bank, 0.25 + (y - 196) / 50));
+    }
+  }
+
+  function frogRiseY(spriteH) {
+    const hidden = 220;
+    const shown = spriteH >= 40 ? 150 : 158;
+    if (sidekickT < 0.32) {
+      return hidden - easeOutCubic(sidekickT / 0.32) * (hidden - shown);
+    }
+    if (sidekickT < 1.55) return shown;
+    const drop = easeOutCubic(Math.min(1, (sidekickT - 1.55) / 0.38));
+    return shown + drop * (hidden - shown);
+  }
+
   function drawFrog(y, hold, miss) {
     const laugh = miss;
-    const bounce = laugh ? Math.abs(Math.sin(worldT * 11)) * 5 : 0;
-    const bob = idleBob(worldT, 2, 1.2) - bounce;
-    const x = 112;
-    const cy = y + bob;
-    buf.contactShadow(128, cy + 24, 14, 3, 0.5);
+    const laughFrame = ((worldT * 8) | 0) & 1;
+    const bounce = laugh ? laughFrame * 3 : 0;
+    const bob = hold || laugh ? 0 : idleBob(worldT, 2, 1.2);
     let rows = SPR.frog.idle;
-    if (hold) rows = SPR.frog.cheer;
-    else if (laugh) rows = SPR.frog.laugh;
-    else if (Math.sin(worldT * 1.7) > 0.92) rows = SPR.frog.blink;
-    blitSprite(rows, SPR.frogPal, x, cy, false);
-    if (hold) blitSprite(SPR.fall, SPR.variants[0], x + 18, cy + 2, false);
+    let pal = SPR.frogPal;
+    let spriteW = SPR.FROG_W;
+    if (hold) {
+      rows = heldCount >= 2 ? SPR.frog.catch2 : SPR.frog.catch;
+      pal = SPR.catchPal(heldVariant);
+      spriteW = SPR.CATCH_W;
+    } else if (laugh) {
+      rows = SPR.frog.laugh[laughFrame];
+    } else if (Math.sin(worldT * 1.7) > 0.92) {
+      rows = SPR.frog.blink;
+    }
+    const x = ((W - spriteW) / 2) | 0;
+    const cy = y + bob - bounce;
+    buf.contactShadow(128, cy + rows.length - 2, 16, 3, 0.5);
+    blitSprite(rows, pal, x, cy, false);
   }
 
   function drawHudPlate() {
@@ -948,8 +982,11 @@
       for (const b of birds) drawDuck(b);
       drawHitPop();
       if (state === STATE.SIDEKICK) {
-        const rise = easeOutCubic(Math.min(1, sidekickT / 0.35));
-        drawFrog(214 - rise * 52, sidekickHit, !sidekickHit && sidekickT > 0.35);
+        const spriteH = sidekickHit ? SPR.CATCH_H : SPR.FROG_H;
+        const holding = sidekickHit && sidekickT > 0.12;
+        const laughing = !sidekickHit && sidekickT > 0.28;
+        drawFrog(frogRiseY(spriteH), holding, laughing);
+        drawForegroundBank();
       }
       drawHudPlate();
     }
