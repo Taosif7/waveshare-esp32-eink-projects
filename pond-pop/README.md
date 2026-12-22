@@ -86,4 +86,4 @@ Serial prints the I2C scan, the chosen mode, and each shot.
 
 ## Play
 
-Each round sends ten marsh birds across a dusk pond. Three shots per wave. Hit enough birds to pass; the quota rises with the round. Pip the frog pops up after each wave. Eight rounds, then the score card.
+Each round sends ten marsh birds across a dusk pond, usually two at a time. Three shots per wave. Hit enough birds to pass; the quota rises with the round. The frog pops up after each wave. Eight rounds, then the score card. The page draws a 256×240 dithered scene and puts the score, prompts, and banners in crisp HTML text on top.

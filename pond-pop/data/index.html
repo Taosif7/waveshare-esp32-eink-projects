@@ -9,7 +9,27 @@
 </head>
 <body>
   <div class="stage" id="stage">
-    <canvas id="game" width="256" height="240" aria-label="Pond Pop"></canvas>
+    <div class="frame" id="frame">
+      <canvas id="game" width="256" height="240" aria-label="Pond Pop"></canvas>
+      <div class="ui" id="ui" hidden>
+        <div class="hud" id="hud">
+          <div class="hud-score" id="hud-score">00000</div>
+          <div class="hud-round" id="hud-round">ROUND 1</div>
+          <div class="hud-shots" id="hud-shots" aria-label="Shots"></div>
+          <div class="hud-hits" id="hud-hits" aria-label="Hits"></div>
+        </div>
+        <div class="banner" id="banner" hidden></div>
+        <div class="popup" id="popup" hidden></div>
+        <div class="title-card" id="title-card" hidden>
+          <p class="title-kicker" id="title-kicker">A POND AT DUSK</p>
+          <h1 class="title-name" id="title-name">Pond Pop</h1>
+          <p class="title-prompt" id="title-prompt">Pull the trigger to start</p>
+          <p class="title-mode" id="title-mode">Mouse mode</p>
+          <p class="title-hi" id="title-hi">HI 00000</p>
+        </div>
+        <div class="debug" id="debug" hidden></div>
+      </div>
+    </div>
   </div>
 
   <div id="start" class="start">
