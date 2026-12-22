@@ -805,7 +805,7 @@
 
   function frogRiseY(spriteH) {
     const hidden = 220;
-    const shown = spriteH >= 40 ? 150 : 158;
+    const shown = spriteH >= 40 ? 142 : 158;
     if (sidekickT < 0.32) {
       return hidden - easeOutCubic(sidekickT / 0.32) * (hidden - shown);
     }
@@ -825,7 +825,7 @@
     if (hold) {
       rows = heldCount >= 2 ? SPR.frog.catch2 : SPR.frog.catch;
       pal = SPR.catchPal(heldVariant);
-      spriteW = SPR.CATCH_W;
+      spriteW = rows[0].length;
     } else if (laugh) {
       rows = SPR.frog.laugh[laughFrame];
     } else if (Math.sin(worldT * 1.7) > 0.92) {
