@@ -127,6 +127,9 @@ bool web_begin() {
   s_server.on("/app.js", HTTP_GET, [](AsyncWebServerRequest *request) {
     send_asset(request, ASSET_APP_JS, "application/javascript; charset=utf-8");
   });
+  s_server.on("/sprites.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+    send_asset(request, ASSET_SPRITES_JS, "application/javascript; charset=utf-8");
+  });
   s_server.onNotFound([](AsyncWebServerRequest *request) {
     request->send(404, "text/plain", "Not found");
   });

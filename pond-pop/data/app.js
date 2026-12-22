@@ -279,8 +279,9 @@
   let worldT = 0;
   let popup = null;
 
-  const DUCK_W = 40;
-  const DUCK_H = 28;
+  const SPR = window.PondSprites;
+  const DUCK_W = SPR.DUCK_W;
+  const DUCK_H = SPR.DUCK_H;
 
   function fitCanvas() {
     const sx = Math.max(1, Math.floor(window.innerWidth / W));
@@ -467,6 +468,8 @@
         falling: false,
         gone: false,
         hit: false,
+        stun: 0,
+        variant: (round + i) % SPR.variants.length,
         seed: 3 + i * 5,
         bank: 0,
       });
@@ -542,15 +545,16 @@
       const cx = b.x + DUCK_W * 0.5;
       const cy = b.y + DUCK_H * 0.5;
       const d = Math.hypot(x - cx, y - cy);
-      if (d < 30 && d < bestD) {
+      if (d < 24 && d < bestD) {
         best = b;
         bestD = d;
       }
     }
     if (best) {
       best.alive = false;
-      best.falling = true;
+      best.falling = false;
       best.hit = true;
+      best.stun = 0.28;
       best.vy = 18;
       waveHits++;
       birdsHit++;
@@ -614,11 +618,12 @@
           continue;
         }
         b.flap += dt * 9;
-        if (b.falling) {
+        if (b.hit && b.stun > 0) {
+          b.stun -= dt;
+          if (b.stun <= 0) b.falling = true;
+        } else if (b.falling) {
           b.vy += 90 * dt;
           b.y += b.vy * dt;
-          b.x += b.vx * 0.15 * dt;
-          b.bank += dt * 8;
           if (b.y > H - 40) {
             b.falling = false;
             b.gone = true;
@@ -645,7 +650,7 @@
         f.y += f.vy * dt;
         if (f.life <= 0) feathers.splice(i, 1);
       }
-      const still = birds.some((b) => (b.alive && !b.gone) || b.falling || b.delay > 0);
+      const still = birds.some((b) => (!b.gone && (b.alive || b.falling || b.stun > 0)) || b.delay > 0);
       const popping = hitPop && hitPop.t > 0;
       if (!still && !popping) {
         birdsLeft -= birds.length;
@@ -747,71 +752,55 @@
     }
   }
 
-  function drawDuck(b) {
-    if (b.delay > 0 || b.gone) return;
-    const flip = b.vx < 0;
-    const frame = (b.flap | 0) & 3;
-    const bob = b.falling ? 0 : idleBob(worldT, b.seed, 1.1);
-    const x = b.x;
-    const y = b.y + bob;
-    const cx = x + 18;
-    const cy = y + 16 + b.bank * 5;
-
-    if (!b.falling && y < 126) {
-      buf.contactShadow(cx, 132, 14, 3, 0.28);
-    }
-
-    const wingLift = [7, 2, -6, 1][frame];
-    const wingY = cy + wingLift + b.bank * 7;
-    const dir = flip ? -1 : 1;
-    buf.shadedEllipse(cx - dir * 2, wingY, 12, 4 + (frame === 0 || frame === 2 ? 2 : 0), RAMP.wing, INK);
-    buf.shadedEllipse(cx, cy + 2, 12, 8, RAMP.duck, INK);
-    buf.shadedEllipse(cx - dir * 3, cy + 5, 7, 4, RAMP.belly, RAMP.belly[0]);
-    buf.rect(cx - dir * 14, cy + 1, 5, 3, RAMP.duck[1]);
-    buf.set(cx - dir * 15, cy + 2, INK);
-    const hx = cx + dir * 11;
-    const hy = cy - 7;
-    buf.rect(cx + dir * 6, cy - 2, 4, 6, RAMP.duck[2]);
-    buf.shadedEllipse(hx, hy, 6, 6, RAMP.duck, INK);
-    buf.rect(hx - 1, hy - 9, 3, 5, RAMP.crest[3]);
-    buf.set(hx, hy - 10, INK);
-    buf.set(hx + dir, hy - 8, RAMP.crest[4]);
-    buf.rect(hx + dir * 5, hy + 1, 6, 2, RAMP.beak[3]);
-    buf.set(hx + dir * 11, hy + 1, INK);
-    buf.set(hx + dir * 2, hy - 1, INK);
-    buf.set(hx + dir * 1, hy - 2, RAMP.sun[4]);
-    if (b.falling) {
-      buf.rect(cx - 5, cy + 10, 3, 5, RAMP.beak[2]);
-      buf.rect(cx + 3, cy + 10, 3, 5, RAMP.beak[2]);
+  function blitSprite(rows, pal, x, y, flip) {
+    const h = rows.length;
+    const w = rows[0].length;
+    const ox = x | 0;
+    const oy = y | 0;
+    for (let row = 0; row < h; row++) {
+      for (let col = 0; col < w; col++) {
+        const ch = rows[row][flip ? w - 1 - col : col];
+        if (ch === ".") continue;
+        const c = pal[ch];
+        if (c) buf.set(ox + col, oy + row, c);
+      }
     }
   }
 
+  function drawDuck(b) {
+    if (b.delay > 0 || b.gone) return;
+    const pal = SPR.variants[b.variant || 0];
+    const bob = b.falling || b.stun > 0 ? 0 : idleBob(worldT, b.seed, 1.1);
+    const x = b.x;
+    const y = b.y + bob;
+    if (!b.falling && !(b.stun > 0) && y < 126) {
+      buf.contactShadow(x + 16, 132, 12, 3, 0.28);
+    }
+    let rows = SPR.fly[(b.flap | 0) & 3];
+    let flip = b.vx < 0;
+    if (b.stun > 0) {
+      rows = SPR.hit;
+      flip = false;
+    } else if (b.falling || b.hit) {
+      rows = SPR.fall;
+      flip = false;
+    }
+    blitSprite(rows, pal, x, y, flip);
+  }
+
   function drawFrog(y, hold, miss) {
-    const bob = idleBob(worldT, 2, 1.4);
+    const laugh = miss;
+    const bounce = laugh ? Math.abs(Math.sin(worldT * 11)) * 5 : 0;
+    const bob = idleBob(worldT, 2, 1.2) - bounce;
+    const x = 112;
     const cy = y + bob;
-    buf.contactShadow(128, cy + 18, 18, 4, 0.5);
-    buf.ellipse(114, cy + 14, 5, 2, INK);
-    buf.ellipse(142, cy + 14, 5, 2, INK);
-    buf.shadedEllipse(114, cy + 13, 4, 2, RAMP.frog, INK);
-    buf.shadedEllipse(142, cy + 13, 4, 2, RAMP.frog, INK);
-    buf.shadedEllipse(128, cy + 6, 15, 11, RAMP.frog, INK);
-    buf.shadedEllipse(128, cy + 10, 9, 6, RAMP.frogBelly, RAMP.frogBelly[0]);
-    buf.shadedEllipse(119, cy - 5, 6, 6, RAMP.frog, INK);
-    buf.shadedEllipse(137, cy - 5, 6, 6, RAMP.frog, INK);
-    if (miss) {
-      buf.rect(116, cy - 6, 6, 2, INK);
-      buf.rect(134, cy - 6, 6, 2, INK);
-    } else {
-      buf.set(119, cy - 5, INK);
-      buf.set(137, cy - 5, INK);
-      buf.set(118, cy - 6, RAMP.sun[4]);
-      buf.set(136, cy - 6, RAMP.sun[4]);
-    }
-    buf.rect(124, cy + 2, 8, 1, INK);
-    if (hold) {
-      buf.shadedEllipse(146, cy + 4, 8, 5, RAMP.duck, INK);
-      buf.rect(152, cy + 3, 4, 2, RAMP.beak[3]);
-    }
+    buf.contactShadow(128, cy + 24, 14, 3, 0.5);
+    let rows = SPR.frog.idle;
+    if (hold) rows = SPR.frog.cheer;
+    else if (laugh) rows = SPR.frog.laugh;
+    else if (Math.sin(worldT * 1.7) > 0.92) rows = SPR.frog.blink;
+    blitSprite(rows, SPR.frogPal, x, cy, false);
+    if (hold) blitSprite(SPR.fall, SPR.variants[0], x + 18, cy + 2, false);
   }
 
   function drawHudPlate() {
@@ -952,8 +941,8 @@
     drawMotes();
 
     if (state === STATE.TITLE) {
-      drawDuck({ x: 24, y: 58 + idleBob(worldT, 1, 3), vx: 1, flap: worldT * 9, delay: 0, gone: false, falling: false, seed: 1, bank: 0.05 });
-      drawDuck({ x: 176, y: 74 + idleBob(worldT, 4, 3), vx: -1, flap: worldT * 9 + 1, delay: 0, gone: false, falling: false, seed: 4, bank: -0.04 });
+      drawDuck({ x: 18, y: 56 + idleBob(worldT, 1, 3), vx: 1, flap: worldT * 9, delay: 0, gone: false, falling: false, stun: 0, hit: false, variant: 0, seed: 1 });
+      drawDuck({ x: 196, y: 72 + idleBob(worldT, 4, 3), vx: -1, flap: worldT * 9 + 1, delay: 0, gone: false, falling: false, stun: 0, hit: false, variant: 1, seed: 4 });
       drawFrog(168, false, false);
     } else {
       for (const b of birds) drawDuck(b);
