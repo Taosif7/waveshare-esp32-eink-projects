@@ -10,7 +10,7 @@
 <body>
   <div class="stage" id="stage">
     <div class="frame" id="frame">
-      <canvas id="game" width="256" height="240" aria-label="Pond Pop"></canvas>
+      <canvas id="game" width="426" height="240" aria-label="Pond Pop"></canvas>
       <div class="ui" id="ui" hidden>
         <div class="hud" id="hud">
           <div class="hud-score" id="hud-score">00000</div>
@@ -37,7 +37,10 @@
       <p class="start-kicker" id="start-kicker">Pond Pop</p>
       <h1 class="start-title">Press Start</h1>
       <p class="start-copy">Unlocks sound, then the pond. Mouse plays when no gun is on the network.</p>
-      <button id="start-btn" class="start-btn" type="button">Start</button>
+      <div class="start-actions">
+        <button id="start-btn" class="start-btn" type="button">Start</button>
+        <button id="start-fs-btn" class="start-fs-btn" type="button">Fullscreen</button>
+      </div>
     </div>
   </div>
 

@@ -1,7 +1,8 @@
 (() => {
   const GAME_NAME = "Pond Pop";
-  const W = 256;
+  const W = 426;
   const H = 240;
+  const GUN_W = 256;
 
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d", { alpha: false });
@@ -11,6 +12,7 @@
   const uiEl = document.getElementById("ui");
   const startEl = document.getElementById("start");
   const startBtn = document.getElementById("start-btn");
+  const startFsBtn = document.getElementById("start-fs-btn");
   const startKicker = document.getElementById("start-kicker");
   const fsBtn = document.getElementById("fs-btn");
   const hudScore = document.getElementById("hud-score");
@@ -228,7 +230,6 @@
   const jitter = (t, seed, amp) => Math.sin(t * 7.2 + seed * 2.1) * amp;
   const idleBob = (t, seed, amp) => Math.cos(t * 2.4 + seed * 1.3) * amp;
 
-  let scale = 1;
   let started = false;
   let audioCtx = null;
   let master = null;
@@ -243,8 +244,8 @@
   let msgRate = 0;
   let lastRateMs = 0;
 
-  const mouse = { x: 128, y: 120 };
-  const aim = { x: 128, y: 120 };
+  const mouse = { x: W / 2, y: H / 2 };
+  const aim = { x: W / 2, y: H / 2 };
   let flash = 0;
   let muzzle = 0;
   let shake = 0;
@@ -286,11 +287,9 @@
   const DUCK_H = SPR.DUCK_H;
 
   function fitCanvas() {
-    const sx = Math.max(1, Math.floor(window.innerWidth / W));
-    const sy = Math.max(1, Math.floor(window.innerHeight / H));
-    scale = Math.max(1, Math.min(sx, sy));
-    const cssW = W * scale;
-    const cssH = H * scale;
+    const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const cssW = Math.max(1, Math.floor(W * scale));
+    const cssH = Math.max(1, Math.floor(H * scale));
     canvas.style.width = cssW + "px";
     canvas.style.height = cssH + "px";
     if (frameEl) {
@@ -414,14 +413,14 @@
       } else if (msg.t === "aim") {
         gunLive = true;
         lastGunMs = performance.now();
-        aim.x = msg.x;
+        aim.x = (msg.x / (GUN_W - 1)) * (W - 1);
         aim.y = msg.y;
       } else if (msg.t === "shot") {
         gunLive = true;
         lastGunMs = performance.now();
-        fireAt(msg.x, msg.y);
+        fireAt((msg.x / (GUN_W - 1)) * (W - 1), msg.y);
       } else if (msg.t === "recenter") {
-        aim.x = 128;
+        aim.x = W / 2;
         aim.y = 120;
       } else if (msg.t === "trigger" && msg.down) {
         if (state === STATE.TITLE || state === STATE.OVER) beginRun();
@@ -461,7 +460,7 @@
       birds.push({
         x: fromLeft ? -46 : W + 8,
         y: 48 + Math.random() * 46,
-        vx: (fromLeft ? 1 : -1) * (30 + round * 4 + Math.random() * 10),
+        vx: (fromLeft ? 1 : -1) * (30 + round * 4 + Math.random() * 10) * (W / GUN_W),
         vy: (Math.random() - 0.5) * 12,
         phase: Math.random() * Math.PI * 2,
         flap: i * 0.18,
@@ -688,13 +687,13 @@
       const t = y / 127;
       for (let x = 0; x < W; x++) buf.set(x, y, buf.pickRamp(x, y, RAMP.sky, t));
     }
-    const sunX = 198 + Math.sin(worldT * 0.15) * 2;
+    const sunX = W * 0.77 + Math.sin(worldT * 0.15) * 2;
     buf.ditherGlow(sunX, 92, 28, RAMP.sun[3], 0.7);
     buf.shadedEllipse(sunX, 92, 9, 9, RAMP.sun, INK);
 
     const cloudShift = (worldT * 6) % (W + 40);
     for (let i = 0; i < 3; i++) {
-      const cx = ((i * 90 + 20 - cloudShift) % (W + 50)) - 10;
+      const cx = ((i * W / 3 + 20 - cloudShift) % (W + 50)) - 10;
       const cy = 28 + i * 10;
       buf.shadedEllipse(cx, cy, 16, 5, RAMP.cloud, RAMP.cloud[0]);
       buf.shadedEllipse(cx + 10, cy + 1, 12, 4, RAMP.cloud, RAMP.cloud[0]);
@@ -726,7 +725,7 @@
       }
     }
     for (let i = 0; i < 5; i++) {
-      const lx = 28 + i * 46 + Math.sin(worldT * 0.7 + i) * 2;
+      const lx = 28 + i * (W - 56) / 4 + Math.sin(worldT * 0.7 + i) * 2;
       const ly = 150 + (i % 2) * 16;
       buf.contactShadow(lx + 2, ly + 4, 11, 3, 0.45);
       buf.shadedEllipse(lx, ly, 10, 4, RAMP.lily, INK);
@@ -833,17 +832,17 @@
     }
     const x = ((W - spriteW) / 2) | 0;
     const cy = y + bob - bounce;
-    buf.contactShadow(128, cy + rows.length - 2, 16, 3, 0.5);
+    buf.contactShadow(W / 2, cy + rows.length - 2, 16, 3, 0.5);
     blitSprite(rows, pal, x, cy, false);
   }
 
   function drawHudPlate() {
-    buf.ditherRect(4, 3, 248, 22, RAMP.plate, 0.25, 0.7);
-    buf.rect(4, 3, 248, 1, INK);
-    buf.rect(4, 24, 248, 1, INK);
+    buf.ditherRect(4, 3, W - 8, 22, RAMP.plate, 0.25, 0.7);
+    buf.rect(4, 3, W - 8, 1, INK);
+    buf.rect(4, 24, W - 8, 1, INK);
     buf.rect(4, 3, 1, 22, INK);
-    buf.rect(251, 3, 1, 22, INK);
-    buf.rect(5, 4, 246, 1, RAMP.plate[4]);
+    buf.rect(W - 5, 3, 1, 22, INK);
+    buf.rect(5, 4, W - 10, 1, RAMP.plate[4]);
   }
 
   function drawCrosshair() {
@@ -1027,7 +1026,25 @@
     connectWs();
   }
 
+  function syncFullscreenButtons() {
+    const label = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+    if (fsBtn) fsBtn.textContent = label;
+    if (startFsBtn) startFsBtn.textContent = label;
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      document.documentElement.requestFullscreen?.();
+    }
+  }
+
   window.addEventListener("resize", fitCanvas);
+  document.addEventListener("fullscreenchange", () => {
+    fitCanvas();
+    syncFullscreenButtons();
+  });
   window.addEventListener("mousemove", (ev) => {
     const p = canvasPos(ev);
     mouse.x = p.x;
@@ -1049,8 +1066,7 @@
     }
     if (ev.key === "d" || ev.key === "D") debug = !debug;
     if (ev.key === "f" || ev.key === "F") {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-      else document.exitFullscreen?.();
+      toggleFullscreen();
     }
     if (ev.key === "r" || ev.key === "R") sendGun({ t: "recenter" });
     if (ev.key >= "1" && ev.key <= "5") {
@@ -1062,12 +1078,9 @@
     }
   });
   if (startBtn) startBtn.addEventListener("click", beginShow);
-  if (fsBtn) {
-    fsBtn.addEventListener("click", () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-      else document.exitFullscreen?.();
-    });
-  }
+  if (fsBtn) fsBtn.addEventListener("click", toggleFullscreen);
+  if (startFsBtn) startFsBtn.addEventListener("click", toggleFullscreen);
+  syncFullscreenButtons();
 
   fitCanvas();
   requestAnimationFrame(frame);

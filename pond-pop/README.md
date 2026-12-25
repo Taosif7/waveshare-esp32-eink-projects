@@ -1,6 +1,6 @@
 # Pond Pop
 
-An original 8-bit duck shooter. An **ESP32-C3 Super Mini** sits in a toy gun, hosts a Wi-Fi access point, and serves a 256×240 canvas page. A laptop or TV browser joins that network and plays. Aim comes from an MPU6050 gyro when one is on the bus, otherwise from an ADXL345 tilt, otherwise from a joystick. The trigger is a 3-pin active-high button. The page also plays with the mouse when no gun is connected.
+An original 8-bit duck shooter. An **ESP32-C3 Super Mini** sits in a toy gun, hosts a Wi-Fi access point, and serves a 426×240 widescreen canvas page. A laptop or TV browser joins that network and plays. Aim comes from an MPU6050 gyro when one is on the bus, otherwise from an ADXL345 tilt, otherwise from a joystick. The trigger is a 3-pin active-high button. The page also plays with the mouse when no gun is connected.
 
 The working name lives in one constant, `GAME_NAME`, in `data/app.js`. Art, the frog sidekick, the dusk palette, the HUD, and the chiptune are original.
 
@@ -71,7 +71,7 @@ Force an aim source with `-DFORCE_AIM_MODE=1` (MPU), `2` (ADXL), or `3` (joystic
 
 The laptop loses internet while it is on the gun AP. That is expected.
 
-With no gun on the network the same page is playable with the mouse: move to aim, click to fire. `D` toggles a debug overlay. `F` toggles fullscreen. Keys `1`–`5` set sensitivity. `R` asks the gun to re-centre.
+With no gun on the network the same page is playable with the mouse: move to aim, click to fire. The 16:9 game field fills a widescreen display without distorting the art. Use **Fullscreen** on the start screen or in-game, or press `F` to toggle fullscreen. `D` toggles a debug overlay. Keys `1`–`5` set sensitivity. `R` asks the gun to re-centre.
 
 ## Calibration
 

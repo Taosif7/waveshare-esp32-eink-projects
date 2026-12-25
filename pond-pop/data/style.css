@@ -278,6 +278,25 @@ body {
   transform: scale(0.98);
 }
 
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.start-fs-btn {
+  appearance: none;
+  border: 1px solid rgba(244, 228, 196, 0.28);
+  border-radius: 999px;
+  padding: 14px 20px;
+  background: rgba(20, 12, 24, 0.62);
+  color: #f4e4c4;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
 .fs-btn {
   position: fixed;
   right: 12px;
@@ -287,8 +306,9 @@ body {
   border: 1px solid rgba(244, 228, 196, 0.25);
   background: rgba(20, 12, 24, 0.7);
   color: #f4e4c4;
-  font: 12px/1 "Trebuchet MS", sans-serif;
-  padding: 8px 10px;
+  font: 14px/1 "Trebuchet MS", sans-serif;
+  padding: 10px 12px;
+  border-radius: 999px;
   cursor: pointer;
 }
 
