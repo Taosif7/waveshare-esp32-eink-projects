@@ -242,6 +242,22 @@
       }
     },
     {
+      "name": "pond-pop",
+      "type": "node",
+      "request": "launch",
+      "preLaunchTask": "flash: pond-pop",
+      "runtimeArgs": [
+        "-e",
+        "process.exit(0)"
+      ],
+      "console": "internalConsole",
+      "internalConsoleOptions": "neverOpen",
+      "presentation": {
+        "group": "Flash",
+        "order": 16
+      }
+    },
+    {
       "name": "pot-probe",
       "type": "node",
       "request": "launch",
@@ -254,7 +270,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 16
+        "order": 17
       }
     },
     {
@@ -270,7 +286,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 17
+        "order": 18
       }
     },
     {
@@ -286,7 +302,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 18
+        "order": 19
       }
     },
     {
@@ -302,7 +318,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 19
+        "order": 20
       }
     },
     {
@@ -318,7 +334,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 20
+        "order": 21
       }
     },
     {
@@ -334,7 +350,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 21
+        "order": 22
       }
     }
   ]
