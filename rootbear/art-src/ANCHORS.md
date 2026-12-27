@@ -8,7 +8,7 @@ Counter top is y=196. Glass bottoms sit on the counter (bottom row of the glass 
 
 | Item | Origin (x, y) | Notes |
 |---|---|---|
-| bear_neutral | (-6, 96) | 96x112, cropped 6 px off the left edge; bottom row on y=207 |
+| bear (all 8 moods) | (-17, 54) | common frame 120x154; bottom row on y=207. Neutral's head centre is at screen x=38.5, same as the old 96x112 neutral at (-6, 96). Rage's left rage-lines run off the left edge (screen x down to -14). |
 | pint glass | (113, 89) | 64x108; centre x=145; bottom row on counter top y=196 |
 | goal_0 / goal_1 | (113, 131) | 64x5, so the dash rows sit on screen y=132..134; goal row y=133, 70% of the pint interior measured up from the bottom |
 | bear_arm | (87, 114) | fingertip at (113, 133), touching the pint's left outline at the goal row. Arm bottom is y=185, about 10 px above the counter, because the arm sprite is short |
@@ -66,3 +66,12 @@ Play them in order, about 60-80 ms each:
 - frame 7: fully white
 
 To wipe back, play them in reverse.
+
+## Bear frame
+
+All 8 bear sprites share a 120x154 RGBA canvas. The body bottom is the canvas bottom.
+The shared scale is 0.305882 destination px per sheet px, chosen so new neutral's outer ear-to-ear width matches the old neutral (82 px, including the 2 px outline).
+nervous2 comes from raw/bear_nervous2_v3.png, normalised to the sheet by ear-to-ear span (255/585).
+Screen anchor (-17, 54) is also stored in art-src/bear_anchor.json, which the layout compositor reads.
+
+At this size, meh, perfect and nervous overlap the pointing arm (arm left edge about x=87). None of the moods reach the pint (x>=113). The arm and glass were not moved.

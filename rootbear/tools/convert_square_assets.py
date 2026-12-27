@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -52,6 +53,27 @@ SPRITES = (
 )
 
 GLASSES = ("pint", "highball", "shot", "pitcher")
+
+BEAR_MOODS = (
+    "bear_neutral.png",
+    "bear_blink.png",
+    "bear_good.png",
+    "bear_meh.png",
+    "bear_nervous.png",
+    "bear_nervous2.png",
+    "bear_perfect.png",
+    "bear_rage.png",
+)
+
+# Playfield floor used when ANCHORS.md does not name a bottom row.
+# Sprite bottom sits on this row: idle_y = bottom_y - height + 1.
+BEAR_BOTTOM_Y = 207
+BEAR_ANCHOR_RE = re.compile(
+    r"\|\s*bear(?:_neutral| \(all 8 moods\))\s*\|\s*\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)"
+    r"\s*\|.*?(\d+)\s*[x×]\s*(\d+)",
+    re.IGNORECASE,
+)
+BEAR_BOTTOM_RE = re.compile(r"bottom row on y\s*=\s*(\d+)", re.IGNORECASE)
 
 
 def pack_row_bits(values: list[int]) -> bytes:
@@ -135,6 +157,81 @@ def emit_i8(name: str, values: list[int]) -> str:
     return "\n".join(lines)
 
 
+def bear_frame_size(art: Path) -> tuple[int, int]:
+    sizes: dict[str, tuple[int, int]] = {}
+    for filename in BEAR_MOODS:
+        with Image.open(art / filename) as im:
+            sizes[filename] = im.size
+    unique = set(sizes.values())
+    if len(unique) != 1:
+        detail = ", ".join(f"{name}={w}x{h}" for name, (w, h) in sizes.items())
+        raise RuntimeError(f"bear mood frames must share one size: {detail}")
+    return next(iter(unique))
+
+
+def parse_bear_layout(art: Path) -> tuple[int, int, int, int, int]:
+    """Return (w, h, idle_x, idle_y, bottom_y) from PNGs, bear_anchor.json, ANCHORS.md."""
+    png_w, png_h = bear_frame_size(art)
+    idle_x = -6
+    idle_y = BEAR_BOTTOM_Y - png_h + 1
+    bottom_y = BEAR_BOTTOM_Y
+    json_path = art / "bear_anchor.json"
+    if json_path.is_file():
+        spec = json.loads(json_path.read_text())
+        idle_x = int(spec["x"])
+        idle_y = int(spec["y"])
+        js_w = int(spec["w"])
+        js_h = int(spec["h"])
+        if (js_w, js_h) != (png_w, png_h):
+            raise RuntimeError(
+                f"bear_anchor.json size {js_w}x{js_h} != PNG size {png_w}x{png_h}"
+            )
+    anchors_path = art / "ANCHORS.md"
+    if anchors_path.is_file():
+        text = anchors_path.read_text()
+        match = BEAR_ANCHOR_RE.search(text)
+        if match:
+            md_x = int(match.group(1))
+            md_y = int(match.group(2))
+            md_w = int(match.group(3))
+            md_h = int(match.group(4))
+            if (md_w, md_h) != (png_w, png_h):
+                raise RuntimeError(
+                    f"ANCHORS.md bear size {md_w}x{md_h} != PNG size {png_w}x{png_h}"
+                )
+            if json_path.is_file() and (md_x, md_y) != (idle_x, idle_y):
+                raise RuntimeError(
+                    f"ANCHORS.md bear origin ({md_x}, {md_y}) != "
+                    f"bear_anchor.json ({idle_x}, {idle_y})"
+                )
+            if not json_path.is_file():
+                idle_x, idle_y = md_x, md_y
+        bottom_match = BEAR_BOTTOM_RE.search(text)
+        if bottom_match:
+            bottom_y = int(bottom_match.group(1))
+    expected_y = bottom_y - png_h + 1
+    if idle_y != expected_y:
+        raise RuntimeError(
+            f"bear idle y {idle_y} does not put a {png_h}px frame on bottom y={bottom_y} "
+            f"(expected y={expected_y})"
+        )
+    return png_w, png_h, idle_x, idle_y, bottom_y
+
+
+def emit_bear_layout(art: Path) -> str:
+    w, h, idle_x, idle_y, bottom_y = parse_bear_layout(art)
+    return "\n".join(
+        [
+            f"inline constexpr int kBearW = {w};",
+            f"inline constexpr int kBearH = {h};",
+            f"inline constexpr int kBearIdleX = {idle_x};",
+            f"inline constexpr int kBearIdleY = {idle_y};",
+            f"inline constexpr int kBearBottomY = {bottom_y};",
+            "",
+        ]
+    )
+
+
 def emit_glass_mask(name: str, spec: dict) -> str:
     w, h = spec["canvas"]
     if len(spec["rows"]) != h:
@@ -184,6 +281,7 @@ def main() -> None:
         "  const int8_t *right;",
         "};",
         "",
+        emit_bear_layout(args.art),
     ]
 
     names: list[str] = []

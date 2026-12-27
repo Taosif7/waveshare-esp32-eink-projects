@@ -39,7 +39,12 @@ def compose_play(glass="pint", beer_frac=0.5, goal_frac=0.70, overflow=False, hu
     anchors = {}
 
     bear_img = L(bear)
-    bx, by = -6, 207 - bear_img.height + 1
+    anchor_path = os.path.join(OUT, "bear_anchor.json")
+    if os.path.exists(anchor_path):
+        spec = json.load(open(anchor_path))
+        bx, by = int(spec["x"]), int(spec["y"])
+    else:
+        bx, by = -6, 207 - bear_img.height + 1
     anchors["bear"] = (bx, by)
     paste(canvas, bear_img, (bx, by))
 
