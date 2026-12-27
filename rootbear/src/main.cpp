@@ -20,7 +20,9 @@ constexpr int TFT_MOSI = 7;
 constexpr int TFT_DC = 4;
 constexpr int TFT_RST = 10;
 constexpr int TFT_BL = 5;
-constexpr int kKeyPin = 3;  // GP3 key: auto-detect active-high module or active-low switch.
+constexpr int kJoyXPin = 0;   // ADC1. Lab C3 stick: VRx
+constexpr int kJoyYPin = 1;   // ADC1. Lab C3 stick: VRy
+constexpr int kJoySwPin = 3;  // Stick click, active-low. GPIO10 is TFT reset.
 constexpr int kBootPin = 9;
 
 constexpr int PANEL = 240;
@@ -53,8 +55,8 @@ constexpr int kArmHandBottom = 36;
 constexpr int kItemsTop = 153;
 constexpr uint32_t kDebounceMs = 25;
 constexpr uint32_t kLongPressMs = 800;
-constexpr float kTapRampUpPerSec = 2.8f;
-constexpr float kTapRampDownPerSec = 3.6f;
+constexpr int kJoyDead = 280;
+constexpr int kJoySpan = 1400;
 
 // 5x7 caps, digits, and the few symbols the HUD needs.
 const uint8_t kFont[][5] = {
@@ -172,7 +174,10 @@ enum class KeyEvent : uint8_t { Press = 1, Release = 2, Long = 3 };
 
 QueueHandle_t keyQueue = nullptr;
 volatile bool keyHeld = false;
-bool keyActiveLow = true;
+int joyCenterX = 2048;
+int joyCenterY = 2048;
+bool stickReady = false;
+bool stickClickReady = false;
 
 uint32_t lastMs = 0;
 
@@ -705,8 +710,10 @@ void fillRect(int x, int y, int w, int h, bool white) {
 }
 
 void drawStatus() {
-  if (!showingResult) return;
-  // play_bg already paints HOLD KEY TO POUR on the counter; cover it for the result.
+  if (!showingResult) {
+    drawTextCentered("PULL STICK", 120, 220, false, 2);
+    return;
+  }
   fillRect(46, 216, 152, 20, true);
   char line[28];
   const char *grade = "WEAK POUR";
@@ -752,12 +759,60 @@ void present() {
 
 bool bootDown() { return gpio_get_level(static_cast<gpio_num_t>(kBootPin)) == 0; }
 
-bool gpio3Down() {
-  const int level = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
-  return keyActiveLow ? level == 0 : level == 1;
+bool stickClickDown() {
+  return stickClickReady && gpio_get_level(static_cast<gpio_num_t>(kJoySwPin)) == 0;
 }
 
-bool keyDownRaw() { return bootDown() || gpio3Down(); }
+bool keyDownRaw() { return bootDown() || stickClickDown(); }
+
+int readAxis(int pin) {
+  int sum = 0;
+  for (int i = 0; i < 4; ++i) sum += analogRead(pin);
+  return sum / 4;
+}
+
+int joySpanX = 0;
+int joySpanY = 0;
+
+void calibrateStick() {
+  long sx = 0;
+  long sy = 0;
+  int minX = 4095, maxX = 0, minY = 4095, maxY = 0;
+  for (int i = 0; i < 24; ++i) {
+    const int x = readAxis(kJoyXPin);
+    const int y = readAxis(kJoyYPin);
+    sx += x;
+    sy += y;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    delay(2);
+  }
+  joyCenterX = (int)(sx / 24);
+  joyCenterY = (int)(sy / 24);
+  joySpanX = maxX - minX;
+  joySpanY = maxY - minY;
+  // A wired stick sits near mid-scale and stays put at rest. Floating ADC pins wander.
+  stickReady = joyCenterX > 900 && joyCenterX < 3200 && joyCenterY > 900 && joyCenterY < 3200 &&
+               joySpanX < 220 && joySpanY < 220;
+}
+
+void settleStick() {
+  for (int attempt = 0; attempt < 5 && !stickReady; ++attempt) {
+    delay(40);
+    calibrateStick();
+  }
+}
+
+float stickOpenPercent() {
+  if (!stickReady) return 0.0f;
+  const int dx = readAxis(kJoyXPin) - joyCenterX;
+  const int dy = readAxis(kJoyYPin) - joyCenterY;
+  const float mag = sqrtf((float)dx * (float)dx + (float)dy * (float)dy);
+  if (mag <= (float)kJoyDead) return 0.0f;
+  return clampf((mag - (float)kJoyDead) / (float)kJoySpan, 0.0f, 1.0f);
+}
 
 void postKey(KeyEvent event) {
   if (keyQueue != nullptr) xQueueSend(keyQueue, &event, 0);
@@ -798,31 +853,25 @@ void keyTask(void *arg) {
 }
 
 void configureKeys() {
-  gpio_reset_pin(static_cast<gpio_num_t>(kKeyPin));
+  gpio_reset_pin(static_cast<gpio_num_t>(kJoyXPin));
+  gpio_reset_pin(static_cast<gpio_num_t>(kJoyYPin));
+  gpio_reset_pin(static_cast<gpio_num_t>(kJoySwPin));
   gpio_reset_pin(static_cast<gpio_num_t>(kBootPin));
+  analogReadResolution(12);
+  pinMode(kJoyXPin, INPUT);
+  pinMode(kJoyYPin, INPUT);
+  pinMode(kJoySwPin, INPUT_PULLUP);
   pinMode(kBootPin, INPUT_PULLUP);
-
-  pinMode(kKeyPin, INPUT_PULLUP);
   delay(8);
-  const int pulledUp = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
-  pinMode(kKeyPin, INPUT_PULLDOWN);
-  delay(8);
-  const int pulledDown = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
-
-  // Idle high with a pull-up: switch to GND. Idle low with a pull-down: 3-pin active-high module.
-  if (pulledUp == 1) {
-    keyActiveLow = true;
-    pinMode(kKeyPin, INPUT_PULLUP);
-  } else {
-    keyActiveLow = false;
-    pinMode(kKeyPin, INPUT_PULLDOWN);
-  }
-  delay(8);
+  // Lab stick click idles high. A leftover active-high key on GPIO3 idles low and would look held.
+  stickClickReady = gpio_get_level(static_cast<gpio_num_t>(kJoySwPin)) == 1;
+  calibrateStick();
+  settleStick();
   keyHeld = keyDownRaw();
-  Serial.printf("Root Bear keys: GPIO3=%d BOOT=%d (%s, BOOT backup)\n",
-                gpio_get_level(static_cast<gpio_num_t>(kKeyPin)), bootDown() ? 0 : 1,
-                keyActiveLow ? "GPIO3 active-low" : "GPIO3 active-high");
-  (void)pulledDown;
+  Serial.printf("Root Bear stick: X=%d Y=%d center=%d,%d span=%d,%d ready=%d SW=%d click=%d BOOT=%d\n",
+                analogRead(kJoyXPin), analogRead(kJoyYPin), joyCenterX, joyCenterY, joySpanX, joySpanY,
+                stickReady ? 1 : 0, gpio_get_level(static_cast<gpio_num_t>(kJoySwPin)),
+                stickClickReady ? 1 : 0, bootDown() ? 0 : 1);
 }
 
 void loadScores() {
@@ -979,6 +1028,8 @@ void endGame() {
 void drawMenu() {
   clearFb(false);
   drawBitmap(rootbear_art::menu, 0, 0);
+  fillRect(18, 196, 204, 22, false);
+  drawTextCentered("CLICK TO START", 120, 204, true, 2);
 }
 
 void drawScores() {
@@ -993,6 +1044,8 @@ void drawScores() {
   }
   snprintf(line, sizeof(line), "POURS %d", beerCount);
   drawTextCentered(line, 120, 128, true, 1);
+  fillRect(48, 218, 144, 18, false);
+  drawTextCentered("CLICK", 120, 222, true, 2);
 }
 
 void drawGameOver() {
@@ -1001,7 +1054,7 @@ void drawGameOver() {
   char line[20];
   snprintf(line, sizeof(line), "$%d", score);
   drawHudGlyphs(line, 120 - 8 * (int)strlen(line), 198);
-  drawTextCentered("TAP PLAY AGAIN", 120, 224, true, 1);
+  drawTextCentered("CLICK PLAY AGAIN", 120, 224, true, 1);
 }
 
 void drawNewHigh() {
@@ -1080,7 +1133,7 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, HIGH);
   configureKeys();
-  randomSeed(micros() ^ (uint32_t)gpio3Down() ^ ((uint32_t)bootDown() << 8));
+  randomSeed(micros() ^ (uint32_t)analogRead(kJoyXPin) ^ ((uint32_t)bootDown() << 8));
   loadScores();
   measureArmTip();
 
@@ -1137,22 +1190,21 @@ void loop() {
     streamTime += 10.0f * (1.0f + openPercent);
 
     if (!transitioning && pouring && !showingResult) {
-      if (keyHeld) {
-        openPercent = clampf(openPercent + dt * kTapRampUpPerSec, 0.0f, 1.0f);
-        if (!timerRunning && openPercent > 0.02f) timerRunning = true;
-        if (openPercent > 0.02f) pourStarted = true;
+      // Stick throw is openPercent, same role as the original crank position.
+      openPercent = stickOpenPercent();
+      if (openPercent > 0.05f) {
+        pourStarted = true;
+        if (!timerRunning) timerRunning = true;
+      }
+      if (pourStarted && openPercent <= 0.0f) {
+        finishPour();
+      } else {
         updateBeer(dt);
         const float fill = filledPercent();
         if (fill > kVeryNervousFill) bearState = BearState::VeryNervous;
         else if (fill > kNervousFill) bearState = BearState::Nervous;
         else bearState = BearState::Neutral;
         if (overflowed) finishPour();
-      } else if (pourStarted) {
-        openPercent = 0;
-        finishPour();
-      } else {
-        openPercent = 0;
-        updateBeer(dt * 0.15f);
       }
     } else if (!showingResult) {
       openPercent = 0;

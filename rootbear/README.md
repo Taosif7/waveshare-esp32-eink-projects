@@ -2,20 +2,21 @@
 
 A Playdate **Root Bear** port for the **ESP32-C3 Super Mini** and the **GMT130 240×240 ST7789** TFT.
 
-The game draws a native 240×240 1-bit scene: HUD digits on top, the pour in the middle, and a status line on the counter. Classic mode is a 60-second tip chase: hold the key to open the tap, fill to the dotted line, and account for foam settling. Perfect, close, weak, and overflow pours use the square glasses, bear reactions, scoring, and intro/order deck.
+The game draws a native 240×240 1-bit scene: HUD digits on top, the pour in the middle, and a status line on the counter. Classic mode is a 60-second tip chase: pull the joystick to open the tap, fill to the dotted line, and account for foam settling. Perfect, close, weak, and overflow pours use the square glasses, bear reactions, scoring, and intro/order deck.
 
 ## Controls
 
 | Input | Action |
 |-------|--------|
-| Key on GPIO3 | Menu: tap to start, hold for scores. In a round: press to pour, release to stop and serve. After a round: tap to play again, hold for the menu. |
-| BOOT (GPIO9) | Same as the GPIO3 key. Use this if the external key is missing. |
+| Joystick pull | In a round: pull the stick to open the tap and keep pouring. Release back to center to close the tap and serve. How far you pull is the tap opening (`openPercent`), same role as the original crank. Faster flow and more froth come from a harder pull. |
+| Joystick click (SW) | Menu: click to start, hold for scores. After a round: click to play again, hold for the menu. |
+| BOOT (GPIO9) | Same as joystick click. Use this if the stick click is missing. Leave the stick centered while the board boots so the axes can calibrate. |
 
-At boot the firmware checks GPIO3 and accepts either the lab 3-pin active-high module or a switch from GPIO3 to GND.
+Pull amount maps like the original game: `foamVolume += openPercent * kMaxBeerFlow * dt * kFoamToBeerRatio`, then foam decays into beer.
 
 ## Wiring
 
-Power every module from **3V3**. Leave GPIO18/GPIO19 for USB.
+Power every module from **3V3**. Leave GPIO18/GPIO19 for USB. GPIO10 is TFT reset, so the stick click is on GPIO3.
 
 | GMT130 ST7789 | ESP32-C3 |
 |---|---:|
@@ -28,13 +29,15 @@ Power every module from **3V3**. Leave GPIO18/GPIO19 for USB.
 | BLK | GPIO5 |
 | CS | not present |
 
-| Key | ESP32-C3 |
+| Joystick | ESP32-C3 |
 |---|---:|
-| 3-pin module SIG, or one switch contact | GPIO3 |
-| 3-pin module VCC | 3V3 |
-| 3-pin module GND, or the other switch contact | GND |
+| GND | GND |
+| +5V | 3V3 |
+| VRx | GPIO0 |
+| VRy | GPIO1 |
+| SW | GPIO3 |
 
-GPIO10 is TFT reset so GPIO3 can stay the key. Display init is SPI mode 3. See [rootbear-wiring.html](rootbear-wiring.html).
+Display init is SPI mode 3. Unplug the old GPIO3 key. Connect by the labels printed on the stick; the drawing assumes the common header order GND, +5V, VRx, VRy, SW. Reset after wiring, with the stick centered. See [rootbear-wiring.html](rootbear-wiring.html).
 
 ## Build and flash
 

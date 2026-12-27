@@ -1,66 +1,177 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Root Bear wiring — ESP32-C3 Super Mini</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Root Bear wiring — ESP32-C3 Super Mini, TFT, joystick</title>
 <style>
-:root{color-scheme:dark;--bg:#10151d;--panel:#18212c;--ink:#edf3f8;--muted:#aab8c6;--line:#324252}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1160px;margin:auto;padding:28px 18px 40px}h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:0 0 8px}p{color:var(--muted);margin:0 0 18px}.sheet{background:#121923;border:1px solid var(--line);border-radius:16px;padding:12px;overflow:hidden}.scroll{overflow-x:auto}.diagram{display:block;width:100%;height:auto;min-width:850px}.legend{display:flex;flex-wrap:wrap;gap:10px 18px;padding:14px 4px 4px}.legend span{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem}.swatch{width:22px;height:5px;border-radius:5px;display:inline-block}.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.note strong{display:block;margin-bottom:4px}.note p{margin:0;font-size:.94rem}.small{font-size:.85rem;color:var(--muted);margin-top:12px}
-</style></head><body><main>
-<h1>Root Bear wiring</h1><p>ESP32-C3 Super Mini + GMT130 240×240 ST7789 + GPIO3 key. USB-C at the top. Tap the key to start; hold it to pour. BOOT does the same thing.</p>
-<div class="sheet"><div class="scroll">
-<svg class="diagram" viewBox="0 0 1180 980" role="img" aria-labelledby="title desc" xmlns="http://www.w3.org/2000/svg">
-<title id="title">Root Bear wiring for ESP32-C3 Super Mini, ST7789 TFT, and GPIO3 key</title>
-<desc id="desc">TFT SPI wires go to GPIO6, GPIO7, GPIO4, GPIO10, and GPIO5. The key connects GPIO3 to GND. Power is 3V3 and GND.</desc>
+:root{color-scheme:dark;--bg:#10151d;--panel:#18212c;--ink:#edf3f8;--muted:#aab8c6;--line:#324252}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1280px;margin:auto;padding:28px 18px 40px}h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.15;margin:0 0 8px}p{color:var(--muted);margin:0 0 18px}.sheet{background:#121923;border:1px solid var(--line);border-radius:16px;padding:12px;overflow:hidden}.scroll{overflow-x:auto}.diagram{display:block;width:100%;height:auto;min-width:980px}.legend{display:flex;flex-wrap:wrap;gap:10px 18px;padding:14px 4px 4px}.legend span{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem}.swatch{width:22px;height:5px;border-radius:5px;display:inline-block}.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.note strong{display:block;margin-bottom:4px}.note p{margin:0;font-size:.94rem}.small{font-size:.85rem;color:var(--muted);margin-top:12px}a{color:#8ec8ff}
+</style>
+</head>
+<body>
+<main>
+<h1>Root Bear wiring</h1>
+<p>ESP32-C3 Super Mini + GMT130 240×240 ST7789 + analog joystick. USB-C at the top. Pull the stick to pour; let it spring back to center to stop. Click starts a round. Onboard BOOT does the same as the stick click.</p>
+<div class="sheet">
+<div class="scroll">
+<svg class="diagram" viewBox="0 0 1360 1120" role="img" aria-labelledby="title desc" xmlns="http://www.w3.org/2000/svg">
+<title id="title">Root Bear wiring for ESP32-C3 Super Mini, ST7789 TFT, and analog joystick</title>
+<desc id="desc">TFT wires go to GPIO6, GPIO7, GPIO4, GPIO10, and GPIO5. Joystick VRx goes to GPIO0, VRy to GPIO1, and SW to GPIO3. Both modules take 3V3 and GND.</desc>
+
+<!-- Wires sit behind the boards and land in the pin holes. -->
 <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M540 250H760" stroke="#d9e2ea"/>
-  <path d="M540 300H705V305H760" stroke="#f15b5b"/>
-  <path d="M300 250H155V85H680V360H760" stroke="#b68cff"/>
-  <path d="M300 300H180V115H705V415H760" stroke="#52b8ff"/>
-  <path d="M540 350H725V525H760" stroke="#73d69c"/>
-  <path d="M300 450H120V60H725V470H760" stroke="#ffae55"/>
-  <path d="M300 200H100V680H730V580H760" stroke="#b0bac5"/>
-  <path d="M540 400H615V820H500" stroke="#f0c75e"/>
-  <path d="M540 250H450V860H500" stroke="#d9e2ea"/>
+  <!-- TFT GND -->
+  <path d="M860 300H930V230H1020" stroke="#d9e2ea"/>
+  <!-- TFT VCC -->
+  <path d="M860 350H955V280H1020" stroke="#f15b5b"/>
+  <!-- TFT SCK from GPIO6 -->
+  <path d="M460 300H300V90H980V330H1020" stroke="#b68cff"/>
+  <!-- TFT SDA from GPIO7 -->
+  <path d="M460 350H275V115H1000V380H1020" stroke="#52b8ff"/>
+  <!-- TFT RES from GPIO10 -->
+  <path d="M460 500H250V140H1010V430H1020" stroke="#ffae55"/>
+  <!-- TFT DC from GPIO4 -->
+  <path d="M860 400H990V480H1020" stroke="#73d69c"/>
+  <!-- TFT BLK from GPIO5 -->
+  <path d="M460 250H325V65H970V530H1020" stroke="#b0bac5"/>
+  <!-- Joystick GND -->
+  <path d="M860 300H900V820H420" stroke="#d9e2ea"/>
+  <!-- Joystick 3V3 to module +5V -->
+  <path d="M860 350H885V870H420" stroke="#f15b5b"/>
+  <!-- Joystick VRx from GPIO0 -->
+  <path d="M860 600H940V920H420" stroke="#7c9cff"/>
+  <!-- Joystick VRy from GPIO1 -->
+  <path d="M860 550H920V970H420" stroke="#c084fc"/>
+  <!-- Joystick SW from GPIO3 -->
+  <path d="M860 450H910V1020H420" stroke="#f0c75e"/>
 </g>
+
+<!-- ESP32-C3 Super Mini, USB-C at top, front side. -->
 <g>
-  <rect x="300" y="145" width="240" height="485" rx="24" fill="#263443" stroke="#64788a" stroke-width="3"/>
-  <rect x="375" y="159" width="90" height="28" rx="6" fill="#111820" stroke="#7b8d9b" stroke-width="2"/><text x="420" y="178" text-anchor="middle" fill="#aab8c6" font-size="12">USB-C</text>
-  <rect x="355" y="298" width="130" height="170" rx="12" fill="#1a2430" stroke="#526577" stroke-width="2"/>
-  <text x="420" y="365" text-anchor="middle" fill="#edf3f8" font-size="18" font-weight="700">ESP32-C3</text><text x="420" y="391" text-anchor="middle" fill="#aab8c6" font-size="15">Super Mini</text>
-  <text x="420" y="610" text-anchor="middle" fill="#aab8c6" font-size="12">USB-C end up · front side</text>
-</g>
-<g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="end">
-  <text x="285" y="205" fill="#b0bac5">GPIO5</text><text x="285" y="255" fill="#b68cff">GPIO6</text><text x="285" y="305" fill="#52b8ff">GPIO7</text><text x="285" y="355" fill="#748494">GPIO8</text>
-  <text x="285" y="405" fill="#748494">GPIO9</text><text x="285" y="455" fill="#ffae55">GPIO10</text><text x="285" y="505" fill="#748494">GPIO20</text><text x="285" y="555" fill="#748494">GPIO21</text>
-</g>
-<g fill="#090d12" stroke-width="3">
-  <circle cx="300" cy="200" r="9" stroke="#b0bac5"/><circle cx="300" cy="250" r="9" stroke="#b68cff"/><circle cx="300" cy="300" r="9" stroke="#52b8ff"/><circle cx="300" cy="350" r="9" stroke="#748494"/>
-  <circle cx="300" cy="400" r="9" stroke="#748494"/><circle cx="300" cy="450" r="9" stroke="#ffae55"/><circle cx="300" cy="500" r="9" stroke="#748494"/><circle cx="300" cy="550" r="9" stroke="#748494"/>
+  <rect x="460" y="145" width="400" height="535" rx="24" fill="#263443" stroke="#64788a" stroke-width="3"/>
+  <rect x="575" y="158" width="170" height="34" rx="10" fill="#111820" stroke="#7b8d9b" stroke-width="2"/>
+  <text x="660" y="181" text-anchor="middle" fill="#aab8c6" font-size="13" font-family="system-ui,sans-serif">USB-C</text>
+  <rect x="545" y="330" width="230" height="170" rx="12" fill="#1a2430" stroke="#526577" stroke-width="2"/>
+  <text x="660" y="400" text-anchor="middle" fill="#edf3f8" font-size="22" font-weight="700" font-family="system-ui,sans-serif">ESP32-C3</text>
+  <text x="660" y="428" text-anchor="middle" fill="#aab8c6" font-size="16" font-family="system-ui,sans-serif">Super Mini</text>
+  <text x="660" y="655" text-anchor="middle" fill="#aab8c6" font-size="12" font-family="system-ui,sans-serif">USB-C end up · front side</text>
 </g>
 <g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="start">
-  <text x="555" y="205" fill="#748494">5V</text><text x="555" y="255" fill="#edf3f8">GND</text><text x="555" y="305" fill="#f15b5b">3V3</text><text x="555" y="355" fill="#73d69c">GPIO4</text>
-  <text x="555" y="405" fill="#f0c75e">GPIO3</text><text x="555" y="455" fill="#748494">GPIO2</text><text x="555" y="505" fill="#748494">GPIO1</text><text x="555" y="555" fill="#748494">GPIO0</text>
+  <text x="476" y="255" fill="#b0bac5">GPIO5</text>
+  <text x="476" y="305" fill="#b68cff">GPIO6</text>
+  <text x="476" y="355" fill="#52b8ff">GPIO7</text>
+  <text x="476" y="405" fill="#748494">GPIO8</text>
+  <text x="476" y="455" fill="#748494">GPIO9</text>
+  <text x="476" y="505" fill="#ffae55">GPIO10</text>
+  <text x="476" y="555" fill="#748494">GPIO20</text>
+  <text x="476" y="605" fill="#748494">GPIO21</text>
 </g>
 <g fill="#090d12" stroke-width="3">
-  <circle cx="540" cy="200" r="9" stroke="#748494"/><circle cx="540" cy="250" r="9" stroke="#edf3f8"/><circle cx="540" cy="300" r="9" stroke="#f15b5b"/><circle cx="540" cy="350" r="9" stroke="#73d69c"/>
-  <circle cx="540" cy="400" r="9" stroke="#f0c75e"/><circle cx="540" cy="450" r="9" stroke="#748494"/><circle cx="540" cy="500" r="9" stroke="#748494"/><circle cx="540" cy="550" r="9" stroke="#748494"/>
+  <circle cx="460" cy="250" r="10" stroke="#b0bac5"/>
+  <circle cx="460" cy="300" r="10" stroke="#b68cff"/>
+  <circle cx="460" cy="350" r="10" stroke="#52b8ff"/>
+  <circle cx="460" cy="400" r="10" stroke="#748494"/>
+  <circle cx="460" cy="450" r="10" stroke="#748494"/>
+  <circle cx="460" cy="500" r="10" stroke="#ffae55"/>
+  <circle cx="460" cy="550" r="10" stroke="#748494"/>
+  <circle cx="460" cy="600" r="10" stroke="#748494"/>
 </g>
-<g><rect x="760" y="145" width="300" height="485" rx="20" fill="#263443" stroke="#64788a" stroke-width="3"/>
-  <rect x="805" y="175" width="210" height="210" rx="10" fill="#090d12" stroke="#718394" stroke-width="3"/><rect x="816" y="186" width="188" height="188" rx="4" fill="#f5f6f4"/>
-  <text x="910" y="422" text-anchor="middle" fill="#edf3f8" font-size="18" font-weight="700">GMT130-V1.0</text><text x="910" y="446" text-anchor="middle" fill="#aab8c6" font-size="14">240×240 · ST7789 · SPI</text><text x="910" y="610" text-anchor="middle" fill="#aab8c6" font-size="13">No CS pin on this module</text>
+<g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="end">
+  <text x="844" y="255" fill="#748494">5V</text>
+  <text x="844" y="305" fill="#edf3f8">GND</text>
+  <text x="844" y="355" fill="#f15b5b">3V3</text>
+  <text x="844" y="405" fill="#73d69c">GPIO4</text>
+  <text x="844" y="455" fill="#f0c75e">GPIO3</text>
+  <text x="844" y="505" fill="#748494">GPIO2</text>
+  <text x="844" y="555" fill="#c084fc">GPIO1</text>
+  <text x="844" y="605" fill="#7c9cff">GPIO0</text>
 </g>
-<g fill="#090d12" stroke="#d9e2ea" stroke-width="3"><circle cx="760" cy="250" r="9"/><circle cx="760" cy="305" r="9"/><circle cx="760" cy="360" r="9"/><circle cx="760" cy="415" r="9"/><circle cx="760" cy="470" r="9"/><circle cx="760" cy="525" r="9"/><circle cx="760" cy="580" r="9"/></g>
-<g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="start"><text x="778" y="255" fill="#edf3f8">GND</text><text x="778" y="310" fill="#edf3f8">VCC</text><text x="778" y="365" fill="#edf3f8">SCK</text><text x="778" y="420" fill="#edf3f8">SDA / MOSI</text><text x="778" y="475" fill="#edf3f8">RES</text><text x="778" y="530" fill="#edf3f8">DC</text><text x="778" y="585" fill="#edf3f8">BLK</text></g>
+<g fill="#090d12" stroke-width="3">
+  <circle cx="860" cy="250" r="10" stroke="#748494"/>
+  <circle cx="860" cy="300" r="10" stroke="#edf3f8"/>
+  <circle cx="860" cy="350" r="10" stroke="#f15b5b"/>
+  <circle cx="860" cy="400" r="10" stroke="#73d69c"/>
+  <circle cx="860" cy="450" r="10" stroke="#f0c75e"/>
+  <circle cx="860" cy="500" r="10" stroke="#748494"/>
+  <circle cx="860" cy="550" r="10" stroke="#c084fc"/>
+  <circle cx="860" cy="600" r="10" stroke="#7c9cff"/>
+</g>
+
+<!-- GMT130 TFT -->
 <g>
-  <rect x="95" y="780" width="430" height="160" rx="16" fill="#263443" stroke="#64788a" stroke-width="3"/>
-  <rect x="145" y="828" width="60" height="60" rx="8" fill="#394b5b" stroke="#9aabba" stroke-width="2"/>
-  <circle cx="175" cy="858" r="16" fill="#d7b36a" stroke="#f0c75e" stroke-width="2"/>
-  <text x="250" y="848" fill="#edf3f8" font-size="16" font-weight="700">Key</text>
-  <text x="250" y="872" fill="#aab8c6" font-size="13">GPIO3 to GND, active-low</text>
+  <rect x="1020" y="145" width="300" height="455" rx="20" fill="#263443" stroke="#64788a" stroke-width="3"/>
+  <rect x="1065" y="175" width="210" height="210" rx="10" fill="#090d12" stroke="#718394" stroke-width="3"/>
+  <rect x="1076" y="186" width="188" height="188" rx="4" fill="#f5f6f4"/>
+  <text x="1170" y="422" text-anchor="middle" fill="#edf3f8" font-size="18" font-weight="700" font-family="system-ui,sans-serif">GMT130-V1.0</text>
+  <text x="1170" y="446" text-anchor="middle" fill="#aab8c6" font-size="14" font-family="system-ui,sans-serif">240×240 · ST7789 · SPI</text>
+  <text x="1170" y="575" text-anchor="middle" fill="#aab8c6" font-size="13" font-family="system-ui,sans-serif">No CS pin on this module</text>
 </g>
-<g fill="#090d12" stroke="#d9e2ea" stroke-width="3"><circle cx="500" cy="820" r="9"/><circle cx="500" cy="860" r="9"/></g>
-<g font-family="system-ui,sans-serif" font-size="14" font-weight="700" text-anchor="end"><text x="484" y="825" fill="#f0c75e">GPIO3</text><text x="484" y="865" fill="#edf3f8">GND</text></g>
+<g fill="#090d12" stroke="#d9e2ea" stroke-width="3">
+  <circle cx="1020" cy="230" r="10"/>
+  <circle cx="1020" cy="280" r="10"/>
+  <circle cx="1020" cy="330" r="10"/>
+  <circle cx="1020" cy="380" r="10"/>
+  <circle cx="1020" cy="430" r="10"/>
+  <circle cx="1020" cy="480" r="10"/>
+  <circle cx="1020" cy="530" r="10"/>
+</g>
+<g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="start">
+  <text x="1038" y="235" fill="#edf3f8">GND</text>
+  <text x="1038" y="285" fill="#edf3f8">VCC</text>
+  <text x="1038" y="335" fill="#edf3f8">SCK</text>
+  <text x="1038" y="385" fill="#edf3f8">SDA / MOSI</text>
+  <text x="1038" y="435" fill="#edf3f8">RES</text>
+  <text x="1038" y="485" fill="#edf3f8">DC</text>
+  <text x="1038" y="535" fill="#edf3f8">BLK</text>
+</g>
+
+<!-- Analog joystick -->
+<g>
+  <rect x="70" y="760" width="350" height="310" rx="18" fill="#263443" stroke="#64788a" stroke-width="3"/>
+  <circle cx="175" cy="910" r="78" fill="#394b5b" stroke="#9aabba" stroke-width="3"/>
+  <circle cx="175" cy="910" r="52" fill="#1a2430" stroke="#748494" stroke-width="3"/>
+  <path d="M175 910 L198 868" stroke="#d7dee6" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="198" cy="868" r="16" fill="#edf3f8" stroke="#8ea0b0" stroke-width="3"/>
+  <text x="175" y="1028" text-anchor="middle" fill="#edf3f8" font-size="16" font-weight="700" font-family="system-ui,sans-serif">Analog joystick</text>
+  <text x="175" y="1048" text-anchor="middle" fill="#aab8c6" font-size="12" font-family="system-ui,sans-serif">Connect by printed labels</text>
+</g>
+<g fill="#090d12" stroke="#d9e2ea" stroke-width="3">
+  <circle cx="420" cy="820" r="10"/>
+  <circle cx="420" cy="870" r="10"/>
+  <circle cx="420" cy="920" r="10"/>
+  <circle cx="420" cy="970" r="10"/>
+  <circle cx="420" cy="1020" r="10"/>
+</g>
+<g font-family="system-ui,sans-serif" font-size="15" font-weight="650" text-anchor="end">
+  <text x="404" y="825" fill="#edf3f8">GND</text>
+  <text x="404" y="875" fill="#f15b5b">+5V</text>
+  <text x="404" y="925" fill="#7c9cff">VRx</text>
+  <text x="404" y="975" fill="#c084fc">VRy</text>
+  <text x="404" y="1025" fill="#f0c75e">SW</text>
+</g>
 </svg>
-</div><div class="legend">
-<span><i class="swatch" style="background:#f15b5b"></i>3.3 V</span><span><i class="swatch" style="background:#d9e2ea"></i>Ground</span><span><i class="swatch" style="background:#b68cff"></i>SPI clock</span><span><i class="swatch" style="background:#52b8ff"></i>SPI data</span><span><i class="swatch" style="background:#ffae55"></i>TFT reset</span><span><i class="swatch" style="background:#73d69c"></i>TFT control</span><span><i class="swatch" style="background:#b0bac5"></i>Backlight</span><span><i class="swatch" style="background:#f0c75e"></i>Key</span>
-</div></div>
-<div class="notes"><section class="note"><strong>Key</strong><p>Wire one contact to GPIO3 and the other to GND. Firmware uses the internal pull-up. Hold to pour, release to serve.</p></section><section class="note"><strong>BOOT</strong><p>The onboard BOOT button is the same as the GPIO3 key. Do not hold it through reset.</p></section><section class="note"><strong>Display power</strong><p>Use 3V3 for TFT VCC, not 5V. Connect grounds together. TFT RES is GPIO10 so GPIO3 stays free for the key.</p></section><section class="note"><strong>SPI labels</strong><p>The TFT pin marked SDA is MOSI, not I²C. The module has no CS pin. GPIO2, GPIO8, GPIO18, and GPIO19 stay unused.</p></section></div>
-<p class="small">Pin order follows the ESP32-C3 Super Mini headers: left GPIO5–GPIO21, right 5V/GND/3V3/GPIO4–GPIO0, USB-C at the top. Sources: component-specifications/tft-display-240x240.md and the original Root Bear GPIO3 key wiring.</p>
-</main></body></html>
+</div>
+<div class="legend">
+<span><i class="swatch" style="background:#f15b5b"></i>3.3 V</span>
+<span><i class="swatch" style="background:#d9e2ea"></i>Ground</span>
+<span><i class="swatch" style="background:#b68cff"></i>SPI clock</span>
+<span><i class="swatch" style="background:#52b8ff"></i>SPI data</span>
+<span><i class="swatch" style="background:#ffae55"></i>TFT reset</span>
+<span><i class="swatch" style="background:#73d69c"></i>TFT control</span>
+<span><i class="swatch" style="background:#b0bac5"></i>Backlight</span>
+<span><i class="swatch" style="background:#7c9cff"></i>Joystick X</span>
+<span><i class="swatch" style="background:#c084fc"></i>Joystick Y</span>
+<span><i class="swatch" style="background:#f0c75e"></i>Stick click</span>
+</div>
+</div>
+<div class="notes">
+<section class="note"><strong>Joystick power</strong><p>The module’s +5V pin goes to board 3V3. Do not use the Super Mini 5V pin. Axes are ADC1 on GPIO0 and GPIO1. SW is active-low with the internal pull-up.</p></section>
+<section class="note"><strong>Why SW is GPIO3</strong><p>Lab C3 games put stick click on GPIO10. Root Bear uses GPIO10 as TFT reset, so click is on GPIO3. Leave the old key unplugged.</p></section>
+<section class="note"><strong>BOOT</strong><p>Onboard BOOT (GPIO9) is the same as stick click for menus. Do not hold it through reset. Leave the stick centered at boot so the axes can calibrate.</p></section>
+<section class="note"><strong>Display</strong><p>TFT VCC is 3V3. SDA on this module is MOSI. There is no CS pin. GPIO2, GPIO8, GPIO18, GPIO19, and the Super Mini 5V pin stay unused. GPIO20 and GPIO21 stay unused.</p></section>
+<section class="note"><strong>Header order</strong><p>The drawing assumes the common joystick header order GND, +5V, VRx, VRy, SW. If your module prints a different order, follow the printed names. Board pin order follows the Super Mini headers.</p></section>
+</div>
+<p class="small">Sources: <a href="../component-specifications/tft-display-240x240.md">tft-display-240x240.md</a>, <a href="../component-specifications/joystick.md">joystick.md</a>, <a href="../component-specifications/esp32-c3-mini-1.md">esp32-c3-mini-1.md</a>, and the lab C3 mapping in <a href="../space-shooter/README.md">space-shooter/README.md</a>. Joystick header order is the typical module silkscreen, not a photo of this particular stick.</p>
+</main>
+</body>
+</html>
