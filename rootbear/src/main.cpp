@@ -20,16 +20,16 @@ constexpr int TFT_MOSI = 7;
 constexpr int TFT_DC = 4;
 constexpr int TFT_RST = 10;
 constexpr int TFT_BL = 5;
-constexpr int kKeyPin = 3;  // External key to GND, active-low, same as the first port.
+constexpr int kKeyPin = 3;  // GP3 key: auto-detect active-high module or active-low switch.
 constexpr int kBootPin = 9;
 
-constexpr int SRC_W = 400;
-constexpr int SRC_H = 240;
 constexpr int PANEL = 240;
-constexpr int VIEW_W = 240;
-constexpr int VIEW_H = 144;
-constexpr int VIEW_Y = 48;
-constexpr int HUD_BOT_Y = VIEW_Y + VIEW_H;
+constexpr int kCounterTop = 196;
+constexpr int kGlassCenterX = 145;
+constexpr int kHudY = 2;
+constexpr int kTapY = 28;
+constexpr float kTapSpoutX = 49.5f;
+constexpr float kTapSpoutY = 75.0f;
 
 constexpr float kTimerDuration = 60.0f;
 constexpr float kEnterTime = 0.5f;
@@ -43,21 +43,18 @@ constexpr float kMaxBeerFlow = 1.0f;
 constexpr float kFoamDecayRate = 0.3f;
 constexpr float kNervousFill = 0.25f;
 constexpr float kVeryNervousFill = 0.5f;
-constexpr float kBeerStartX = 500.0f;
-constexpr float kBeerIdleX = 283.0f;
-constexpr float kBeerEndX = -200.0f;
-constexpr float kBeerY = 151.0f;
-constexpr float kBearIdleX = 100.0f;
-constexpr float kBearIdleY = 120.0f;
+constexpr float kBeerStartX = 250.0f;
+constexpr float kBeerEndX = -90.0f;
+constexpr float kBearIdleX = -6.0f;
+constexpr float kBearIdleY = 96.0f;
+constexpr int kBearShoulderX = 88;
+constexpr int kBearShoulderY = 78;
+constexpr int kArmHandBottom = 36;
+constexpr int kItemsTop = 153;
 constexpr uint32_t kDebounceMs = 25;
 constexpr uint32_t kLongPressMs = 800;
-constexpr float kTapRampPerSec = 2.4f;
-
-const uint8_t kBayer8[8][8] = {
-    {0, 32, 8, 40, 2, 34, 10, 42},  {48, 16, 56, 24, 50, 18, 58, 26},
-    {12, 44, 4, 36, 14, 46, 6, 38}, {60, 28, 52, 20, 62, 30, 54, 22},
-    {3, 35, 11, 43, 1, 33, 9, 41},  {51, 19, 59, 27, 49, 17, 57, 25},
-    {15, 47, 7, 39, 13, 45, 5, 37}, {63, 31, 55, 23, 61, 29, 53, 21}};
+constexpr float kTapRampUpPerSec = 2.8f;
+constexpr float kTapRampDownPerSec = 3.6f;
 
 // 5x7 caps, digits, and the few symbols the HUD needs.
 const uint8_t kFont[][5] = {
@@ -113,8 +110,8 @@ SPIClass tftSpi(FSPI);
 Adafruit_ST7789 tft(&tftSpi, -1, TFT_DC, TFT_RST);
 Preferences prefs;
 
-uint8_t fb[SRC_W * SRC_H / 8];
-uint16_t scan[VIEW_W];
+uint8_t fb[PANEL * PANEL / 8];
+uint16_t scan[PANEL];
 
 enum class Screen : uint8_t { Menu, Wipe, Game, TimeUp, GameOver, Scores, NewHigh };
 enum class Grade : uint8_t { Perfect, Good, Okay, Fail };
@@ -124,13 +121,12 @@ enum class GlassId : uint8_t { Pint, Highball, Shot, Pitcher };
 struct GlassDef {
   GlassId id;
   const char *name;
-  const rootbear_art::Bitmap *white;
+  const rootbear_art::Bitmap *fill;
   const rootbear_art::Bitmap *outline;
   const rootbear_art::Bitmap *rim;
   const rootbear_art::Bitmap *overflow;
+  const rootbear_art::GlassMask *mask;
   float volume;
-  int height;
-  int top;
   int perfectScore;
   int goodScore;
   int okayScore;
@@ -141,16 +137,18 @@ struct Order {
   float goal;
 };
 
-const GlassDef kPint = {GlassId::Pint, "Pint", &rootbear_art::pintWhite, &rootbear_art::pintOutline,
-                        &rootbear_art::pintRim, &rootbear_art::pintOverflow, 1.0f, 113, 52, 7, 4, 1};
-const GlassDef kHighball = {GlassId::Highball, "Highball", &rootbear_art::highballWhite,
+const GlassDef kPint = {GlassId::Pint, "Pint", &rootbear_art::pintFill, &rootbear_art::pintOutline,
+                        &rootbear_art::pintRim, &rootbear_art::pintOverflow, &rootbear_art::pintMask,
+                        1.0f, 7, 4, 1};
+const GlassDef kHighball = {GlassId::Highball, "Highball", &rootbear_art::highballFill,
                             &rootbear_art::highballOutline, &rootbear_art::highballRim,
-                            &rootbear_art::highballOverflow, 0.5f, 137, 27, 7, 4, 1};
-const GlassDef kShot = {GlassId::Shot, "Shot", &rootbear_art::shotWhite, &rootbear_art::shotOutline,
-                        &rootbear_art::shotRim, &rootbear_art::shotOverflow, 0.25f, 68, 97, 6, 3, 1};
-const GlassDef kPitcher = {GlassId::Pitcher, "Pitcher", &rootbear_art::pitcherWhite,
+                            &rootbear_art::highballOverflow, &rootbear_art::highballMask, 0.5f, 7, 4, 1};
+const GlassDef kShot = {GlassId::Shot, "Shot", &rootbear_art::shotFill, &rootbear_art::shotOutline,
+                        &rootbear_art::shotRim, &rootbear_art::shotOverflow, &rootbear_art::shotMask,
+                        0.25f, 6, 3, 1};
+const GlassDef kPitcher = {GlassId::Pitcher, "Pitcher", &rootbear_art::pitcherFill,
                            &rootbear_art::pitcherOutline, &rootbear_art::pitcherRim,
-                           &rootbear_art::pitcherOverflow, 2.0f, 138, 27, 8, 5, 1};
+                           &rootbear_art::pitcherOverflow, &rootbear_art::pitcherMask, 2.0f, 8, 5, 1};
 
 const Order kIntroDeck[] = {{GlassId::Pint, 0.25f}, {GlassId::Pint, 0.50f}, {GlassId::Pint, 0.80f}};
 const Order kBeerDeck[] = {
@@ -174,12 +172,9 @@ enum class KeyEvent : uint8_t { Press = 1, Release = 2, Long = 3 };
 
 QueueHandle_t keyQueue = nullptr;
 volatile bool keyHeld = false;
-bool keyIgnored = false;
+bool keyActiveLow = true;
 
 uint32_t lastMs = 0;
-float menuTime = 0;
-float bubble1Y = 120;
-float bubble2Y = 120;
 
 int score = 0;
 int beersPoured = 0;
@@ -196,14 +191,14 @@ float resultUntil = 0;
 float openPercent = 0;
 float beerX = kBeerStartX;
 float beerFrom = kBeerStartX;
-float beerTo = kBeerIdleX;
+float beerTo = 113;
 float beerMoveT = 1;
 float beerMoveDur = kEnterTime;
 bool beerMoveOut = false;
 float bearX = kBearIdleX;
-float bearY = kBearIdleY + 200;
+float bearY = kBearIdleY + 140;
 float bearFromX = kBearIdleX;
-float bearFromY = kBearIdleY + 200;
+float bearFromY = kBearIdleY + 140;
 float bearToX = kBearIdleX;
 float bearToY = kBearIdleY;
 float bearMoveT = 1;
@@ -229,6 +224,8 @@ uint32_t flashUntil = 0;
 bool perfectSplash = false;
 ScoreEntry highs[3] = {{"Best Bear", 100}, {"Cool Bear", 75}, {"Old Bear", 30}};
 int beerCount = 0;
+int armTipX = 26;
+int armTipY = 19;
 
 const GlassDef *glassDef(GlassId id) {
   switch (id) {
@@ -277,46 +274,70 @@ bool bitAt(const uint8_t *bits, int stride, int x, int y) {
   return (byte & (0x80u >> (x & 7))) != 0;
 }
 
+int8_t spanAt(const int8_t *spans, int y) { return (int8_t)pgm_read_byte(spans + y); }
+
 void setPx(int x, int y, bool white) {
-  if ((unsigned)x >= SRC_W || (unsigned)y >= SRC_H) return;
-  const uint32_t i = (uint32_t)y * SRC_W + x;
+  if ((unsigned)x >= PANEL || (unsigned)y >= PANEL) return;
+  const uint32_t i = (uint32_t)y * PANEL + x;
   const uint8_t mask = (uint8_t)(0x80u >> (i & 7));
   if (white) fb[i >> 3] |= mask;
   else fb[i >> 3] &= (uint8_t)~mask;
 }
 
 bool getPx(int x, int y) {
-  if ((unsigned)x >= SRC_W || (unsigned)y >= SRC_H) return false;
-  const uint32_t i = (uint32_t)y * SRC_W + x;
+  if ((unsigned)x >= PANEL || (unsigned)y >= PANEL) return false;
+  const uint32_t i = (uint32_t)y * PANEL + x;
   return (fb[i >> 3] & (0x80u >> (i & 7))) != 0;
+}
+
+bool playBgWhite(int x, int y) {
+  if ((unsigned)x >= PANEL || (unsigned)y >= PANEL) return false;
+  return bitAt(rootbear_art::playBg.bits, rootbear_art::playBg.stride, x, y);
+}
+
+bool playBgOutline(int x, int y) {
+  if (playBgWhite(x, y)) return false;
+  for (int oy = -1; oy <= 1; ++oy) {
+    for (int ox = -1; ox <= 1; ++ox) {
+      if (ox == 0 && oy == 0) continue;
+      if (playBgWhite(x + ox, y + oy)) return true;
+    }
+  }
+  return false;
+}
+
+bool itemRegion(int x, int y) {
+  if (y >= kItemsTop && y < kCounterTop && x <= 50) return true;
+  if (y >= 169 && y < kCounterTop && x >= 168) return true;
+  return false;
 }
 
 void clearFb(bool white) { memset(fb, white ? 0xFF : 0x00, sizeof(fb)); }
 
-void drawBitmap(const rootbear_art::Bitmap &bmp, int cx, int cy, int dx = 0, int dy = 0,
-                bool fillBlack = false) {
-  const int left = cx - bmp.canvasW / 2 + bmp.left + dx;
-  const int top = cy - bmp.canvasH / 2 + bmp.top + dy;
-  for (int y = 0; y < bmp.h; ++y) {
-    for (int x = 0; x < bmp.w; ++x) {
-      if (bmp.mask && !bitAt(bmp.mask, bmp.stride, x, y)) continue;
-      const bool white = bitAt(bmp.bits, bmp.stride, x, y);
-      if (fillBlack) setPx(left + x, top + y, false);
-      else setPx(left + x, top + y, white);
+void drawBitmap(const rootbear_art::Bitmap &bmp, int x, int y) {
+  for (int ly = 0; ly < bmp.h; ++ly) {
+    for (int lx = 0; lx < bmp.w; ++lx) {
+      if (bmp.mask && !bitAt(bmp.mask, bmp.stride, lx, ly)) continue;
+      setPx(x + lx, y + ly, bitAt(bmp.bits, bmp.stride, lx, ly));
     }
   }
 }
 
-void drawBitmapTopLeft(const rootbear_art::Bitmap &bmp, int x, int y) {
-  drawBitmap(bmp, x + bmp.canvasW / 2, y + bmp.canvasH / 2);
+void drawBitmapClippedY(const rootbear_art::Bitmap &bmp, int x, int y, int yMax) {
+  for (int ly = 0; ly < bmp.h; ++ly) {
+    const int py = y + ly;
+    if (py >= yMax) break;
+    for (int lx = 0; lx < bmp.w; ++lx) {
+      if (bmp.mask && !bitAt(bmp.mask, bmp.stride, lx, ly)) continue;
+      setPx(x + lx, py, bitAt(bmp.bits, bmp.stride, lx, ly));
+    }
+  }
 }
 
-bool maskAt(const rootbear_art::Bitmap &bmp, int lx, int ly) {
-  const int x = lx - bmp.left;
-  const int y = ly - bmp.top;
+bool maskOpaque(const rootbear_art::Bitmap &bmp, int x, int y) {
   if ((unsigned)x >= bmp.w || (unsigned)y >= bmp.h) return false;
   if (bmp.mask && !bitAt(bmp.mask, bmp.stride, x, y)) return false;
-  return bitAt(bmp.bits, bmp.stride, x, y);
+  return true;
 }
 
 void drawText(const char *text, int x, int y, bool white = false, int scale = 1) {
@@ -339,6 +360,40 @@ int textWidth(const char *text, int scale = 1) { return (int)strlen(text) * 6 * 
 
 void drawTextCentered(const char *text, int cx, int y, bool white = false, int scale = 1) {
   drawText(text, cx - textWidth(text, scale) / 2, y, white, scale);
+}
+
+int glyphIndex(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c == '$') return 10;
+  return -1;
+}
+
+int drawHudGlyphs(const char *text, int x, int y) {
+  for (const char *p = text; *p; ++p) {
+    const int gi = glyphIndex(*p);
+    if (gi < 0) continue;
+    const int srcX = gi * 16;
+    for (int ly = 0; ly < 24; ++ly) {
+      for (int lx = 0; lx < 16; ++lx) {
+        if (rootbear_art::digits.mask &&
+            !bitAt(rootbear_art::digits.mask, rootbear_art::digits.stride, srcX + lx, ly))
+          continue;
+        setPx(x + lx, y + ly, bitAt(rootbear_art::digits.bits, rootbear_art::digits.stride, srcX + lx, ly));
+      }
+    }
+    x += 16;
+  }
+  return x;
+}
+
+void drawHud() {
+  char tips[12];
+  char time[8];
+  snprintf(tips, sizeof(tips), "$%d", score);
+  snprintf(time, sizeof(time), "%d", (int)lroundf(timeLeft));
+  drawHudGlyphs(tips, 4, kHudY);
+  const int tw = 16 * (int)strlen(time);
+  drawHudGlyphs(time, 236 - tw, kHudY);
 }
 
 float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
@@ -390,15 +445,22 @@ Order nextOrder() {
   return order;
 }
 
+int glassIdleX() { return kGlassCenterX - glass->mask->w / 2; }
+
+int glassTop() { return kCounterTop - glass->mask->h + 1; }
+
 int volumeY(float volume) {
-  return (int)floorf(glass->top + glass->height - volume / glass->volume * glass->height);
+  const int top = glass->mask->interiorTop;
+  const int bot = glass->mask->interiorBottom;
+  const float frac = clampf(volume / glass->volume, 0.0f, 1.25f);
+  return bot - (int)lroundf(frac * (bot - top));
 }
 
 float filledPercent() { return (foamVolume + beerVolume) / glass->volume; }
 
 bool isOverflowed() { return foamVolume + beerVolume >= glass->volume; }
 
-int scoringY() { return volumeY(beerVolume + foamVolume / kFoamToBeerRatio); }
+int scoringY() { return volumeY(foamVolume + beerVolume); }
 
 int goalY() { return volumeY(goalVolume); }
 
@@ -444,61 +506,143 @@ void updateBeer(float dt) {
   if (isOverflowed()) overflowed = true;
 }
 
-void drawGlass() {
-  const int cx = (int)lroundf(beerX);
-  const int cy = (int)kBeerY;
-  const int left = cx - glass->white->canvasW / 2;
-  const int top = cy - glass->white->canvasH / 2;
-  const int foamY = volumeY(foamVolume + beerVolume);
-  const int beerY = volumeY(beerVolume);
-  const int gY = goalY();
+int outlineLeft(int row) {
+  const rootbear_art::Bitmap &outline = *glass->outline;
+  if ((unsigned)row >= outline.h) return 0;
+  for (int x = 0; x < outline.w; ++x) {
+    if (maskOpaque(outline, x, row)) return x;
+  }
+  const int8_t left = spanAt(glass->mask->left, row);
+  return left >= 0 ? left : 0;
+}
 
-  for (int ly = 0; ly < glass->white->canvasH; ++ly) {
-    for (int lx = 0; lx < glass->white->canvasW; ++lx) {
-      if (!maskAt(*glass->white, lx, ly)) continue;
-      bool white = true;
-      if (ly >= foamY && ly < beerY) {
-        white = ly > foamY + 1 ? true : kBayer8[ly & 7][lx & 7] > 10;
-      } else if (ly >= beerY) {
-        white = ly < beerY + 2 ? kBayer8[ly & 7][lx & 7] > 40 : false;
+void measureArmTip() {
+  const rootbear_art::Bitmap &arm = rootbear_art::bearArm;
+  int maxX = 0;
+  int hits[32];
+  int n = 0;
+  for (int y = 0; y < arm.h; ++y) {
+    for (int x = 0; x < arm.w; ++x) {
+      if (!maskOpaque(arm, x, y)) continue;
+      if (x > maxX) {
+        maxX = x;
+        n = 0;
       }
-      setPx(left + lx, top + ly, white);
+      if (x == maxX && n < 32) hits[n++] = y;
+    }
+  }
+  armTipX = maxX;
+  armTipY = n ? hits[n / 2] : arm.h / 2;
+}
+
+void drawGlassContents() {
+  const int gx = (int)lroundf(beerX);
+  const int gy = glassTop();
+  const int foamSurface = volumeY(foamVolume + beerVolume);
+  const int beerSurface = volumeY(beerVolume);
+  const bool empty = beerVolume + foamVolume <= 0.001f && !overflowed;
+
+  for (int ly = 0; ly < glass->mask->h; ++ly) {
+    const int left = spanAt(glass->mask->left, ly);
+    const int right = spanAt(glass->mask->right, ly);
+    if (left < 0) continue;
+    for (int lx = left; lx <= right; ++lx) {
+      const int sx = gx + lx;
+      const int sy = gy + ly;
+      bool white = true;
+      if (overflowed) {
+        white = ((sx + sy) & 3) == 0;
+      } else if (!empty && ly >= beerSurface) {
+        // Dark beer: mostly black with a light dither.
+        white = ((sx + sy) & 3) == 0;
+      } else if (!empty && ly >= foamSurface) {
+        // Light froth: mostly white with a sparse dither so it still reads on glass.
+        white = ((sx + sy) & 3) != 0;
+      }
+      setPx(sx, sy, white);
     }
   }
 
-  drawBitmap(*glass->outline, cx, cy, 0, 0, true);
+  if (!empty && !overflowed) {
+    for (int ly = foamSurface; ly <= foamSurface + 1; ++ly) {
+      if ((unsigned)ly >= glass->mask->h) continue;
+      const int left = spanAt(glass->mask->left, ly);
+      const int right = spanAt(glass->mask->right, ly);
+      if (left < 0) continue;
+      for (int lx = left; lx <= right; ++lx) setPx(gx + lx, gy + ly, false);
+    }
+  }
 
-  const int lineH = 7;
+  drawBitmap(*glass->outline, gx, gy);
+  if (overflowed) drawBitmap(*glass->overflow, gx, gy);
+  else drawBitmap(*glass->rim, gx, gy);
+
+  const int gRow = goalY();
   const rootbear_art::Bitmap &goalBmp =
       rootbear_art::goalFrames[(millis() / 250) % rootbear_art::goalCount];
-  for (int y = 0; y < lineH; ++y) {
-    for (int x = 0; x < goalBmp.w; ++x) {
-      if (goalBmp.mask && !bitAt(goalBmp.mask, goalBmp.stride, x, 0)) continue;
-      const bool dotted = bitAt(goalBmp.bits, goalBmp.stride, x, 0);
-      const int py = top + gY - lineH / 2 + y;
-      if (!dotted) setPx(left + goalBmp.left + x, py, false);
-      else if (y == 0 || y == lineH - 1) setPx(left + goalBmp.left + x, py, true);
+  const int goalX = gx + glass->mask->w / 2 - goalBmp.w / 2;
+  const int goalTop = gy + gRow - 2;
+  drawBitmap(goalBmp, goalX, goalTop);
+}
+
+void drawLinePx(int x0, int y0, int x1, int y1, bool white) {
+  int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+  int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+  int err = dx + dy;
+  while (true) {
+    setPx(x0, y0, white);
+    if (x0 == x1 && y0 == y1) break;
+    const int e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x0 += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y0 += sy;
     }
   }
+}
 
-  if (openPercent > 0.02f) {
-    const float width = 0.1f + openPercent * 14.9f;
-    const float amp = 1.0f + openPercent * 4.0f;
-    const int x0 = left + glass->white->canvasW / 2;
-    const int y0 = top + 18;
-    const int y1 = top + foamY;
-    for (int y = y0; y <= y1; ++y) {
-      const float wave = sinf((y + streamTime) * 0.18f) * amp;
-      const int cxStream = x0 + (int)lroundf(wave);
-      const int half = max(2, (int)lroundf(width * 0.5f));
-      for (int x = cxStream - half; x <= cxStream + half; ++x) setPx(x, y, false);
-      setPx(cxStream - half - 1, y, true);
-      setPx(cxStream + half + 1, y, true);
+void drawThickLimb(int x0, int y0, int x1, int y1) {
+  for (int oy = -4; oy <= 4; ++oy) {
+    for (int ox = -4; ox <= 4; ++ox) {
+      if (ox * ox + oy * oy <= 18) drawLinePx(x0 + ox, y0 + oy, x1 + ox, y1 + oy, false);
     }
   }
+  for (int oy = -2; oy <= 2; ++oy) {
+    for (int ox = -2; ox <= 2; ++ox) {
+      if (ox * ox + oy * oy <= 6) drawLinePx(x0 + ox, y0 + oy, x1 + ox, y1 + oy, true);
+    }
+  }
+}
 
-  drawBitmap(*glass->rim, cx, cy, 0, 0, true);
-  if (overflowed) drawBitmap(*glass->overflow, cx, cy);
+void drawArm() {
+  const int gx = (int)lroundf(beerX);
+  const int gRow = goalY();
+  const int glassLeft = outlineLeft(gRow);
+  const int ax = gx + glassLeft - 1 - armTipX;
+  const int ay = (int)lroundf(armY);
+  if (ay > 220) return;
+
+  const int shoulderX = (int)lroundf(bearX) + kBearShoulderX;
+  const int shoulderY = (int)lroundf(bearY) + kBearShoulderY;
+  const int wristX = ax + 7;
+  const int wristY = ay + 24;
+  drawThickLimb(shoulderX, shoulderY, wristX, wristY);
+  drawBitmapClippedY(rootbear_art::bearArm, ax, ay, ay + kArmHandBottom);
+}
+
+void drawCounterForeground() {
+  for (int y = kItemsTop; y < PANEL; ++y) {
+    for (int x = 0; x < PANEL; ++x) {
+      if (y >= kCounterTop) {
+        setPx(x, y, playBgWhite(x, y));
+      } else if (itemRegion(x, y) && (playBgWhite(x, y) || playBgOutline(x, y))) {
+        setPx(x, y, playBgWhite(x, y));
+      }
+    }
+  }
 }
 
 void drawBear() {
@@ -526,142 +670,94 @@ void drawBear() {
       break;
     case BearState::Rage:
       bmp = &rootbear_art::bearRage;
-      dx = random(-10, 11);
-      dy = random(-10, 11);
+      dx = random(-6, 7);
+      dy = random(-6, 7);
       break;
     default:
       bmp = blinking ? &rootbear_art::bearBlink : &rootbear_art::bearNeutral;
       break;
   }
-  drawBitmap(*bmp, (int)lroundf(bearX), (int)lroundf(bearY), dx, dy);
+  drawBitmap(*bmp, (int)lroundf(bearX) + dx, (int)lroundf(bearY) + dy);
+}
+
+void drawStreamAndTap() {
+  const int tapX = (int)lroundf(kGlassCenterX - kTapSpoutX);
+  const int tapY = kTapY;
+  const bool glassReady = beerMoveT >= 1 && !beerMoveOut && !transitioning;
+  if (glassReady && openPercent > 0.02f && !overflowed) {
+    const int sx = kGlassCenterX - rootbear_art::stream.w / 2;
+    const int sy0 = tapY + (int)lroundf(kTapSpoutY) + 1;
+    const int foamSurface = glassTop() + volumeY(foamVolume + beerVolume);
+    int yy = sy0;
+    while (yy < foamSurface) {
+      drawBitmapClippedY(rootbear_art::stream, sx, yy, foamSurface);
+      yy += rootbear_art::stream.h;
+    }
+  }
+  const int tapIndex =
+      constrain((int)lroundf(openPercent * (rootbear_art::tapCount - 1)), 0, rootbear_art::tapCount - 1);
+  drawBitmap(rootbear_art::tapFrames[tapIndex], tapX, tapY);
+}
+
+void fillRect(int x, int y, int w, int h, bool white) {
+  for (int py = y; py < y + h; ++py)
+    for (int px = x; px < x + w; ++px) setPx(px, py, white);
+}
+
+void drawStatus() {
+  if (!showingResult) return;
+  // play_bg already paints HOLD KEY TO POUR on the counter; cover it for the result.
+  fillRect(46, 216, 152, 20, true);
+  char line[28];
+  const char *grade = "WEAK POUR";
+  if (lastGrade == Grade::Perfect) grade = "PERFECT";
+  else if (lastGrade == Grade::Good) grade = "CLOSE";
+  else if (lastGrade == Grade::Fail) grade = "OVERFLOW";
+  snprintf(line, sizeof(line), "%s  +$%d", grade, lastPourScore);
+  drawTextCentered(line, 120, 218, false, 2);
 }
 
 void drawPlayfield() {
   clearFb(false);
-  drawBitmap(rootbear_art::background, 200, 120);
-  drawBitmap(rootbear_art::counter, 200, 120);
-  drawBear();
-  drawBitmap(rootbear_art::arm, 200, (int)lroundf(armY));
-  drawGlass();
-  drawBitmap(rootbear_art::counterItems, 200, 120);
-  const int crankIndex = constrain((int)lroundf(openPercent * (rootbear_art::crankCount - 1)), 0,
-                                   rootbear_art::crankCount - 1);
-  drawBitmap(rootbear_art::crankFrames[crankIndex], 200, 120);
-  drawBitmap(rootbear_art::label, 200, 120);
-
-  if (perfectSplash) drawBitmap(rootbear_art::perfectPour, 200, 120);
+  drawBitmap(rootbear_art::playBg, 0, 0);
+  if (perfectSplash) drawBitmap(rootbear_art::perfect, 0, 0);
+  else {
+    drawBear();
+    drawArm();
+  }
+  drawCounterForeground();
+  drawGlassContents();
+  drawStreamAndTap();
+  drawHud();
+  drawStatus();
   if (flashOn) {
-    for (int i = 0; i < SRC_W * SRC_H; ++i) setPx(i % SRC_W, i / SRC_W, true);
+    for (int y = 0; y < PANEL; ++y)
+      for (int x = 0; x < PANEL; ++x) setPx(x, y, true);
   }
 }
 
-void drawPanelText(const char *text, int x, int y, uint16_t color, uint8_t size) {
-  tft.setTextWrap(false);
-  tft.setTextColor(color);
-  tft.setTextSize(size);
-  tft.setCursor(x, y);
-  tft.print(text);
-}
-
-void drawPanelTextCentered(const char *text, int cx, int y, uint16_t color, uint8_t size) {
-  const int w = (int)strlen(text) * 6 * size;
-  drawPanelText(text, cx - w / 2, y, color, size);
-}
-
 void present() {
-  tft.fillRect(0, 0, PANEL, VIEW_Y, ST77XX_BLACK);
-  tft.fillRect(0, HUD_BOT_Y, PANEL, PANEL - HUD_BOT_Y, ST77XX_BLACK);
   tft.startWrite();
-  for (int y = 0; y < VIEW_H; ++y) {
-    const int sy0 = y * SRC_H / VIEW_H;
-    const int sy1 = (y + 1) * SRC_H / VIEW_H;
-    for (int x = 0; x < VIEW_W; ++x) {
-      const int sx0 = x * SRC_W / VIEW_W;
-      const int sx1 = (x + 1) * SRC_W / VIEW_W;
-      int white = 0;
-      int total = 0;
-      for (int sy = sy0; sy < sy1; ++sy) {
-        for (int sx = sx0; sx < sx1; ++sx) {
-          white += getPx(sx, sy) ? 1 : 0;
-          ++total;
-        }
-      }
-      const uint8_t v = (uint8_t)(white * 255 / max(1, total));
-      scan[x] = tft.color565(v, v, v);
+  tft.setAddrWindow(0, 0, PANEL, PANEL);
+  for (int y = 0; y < PANEL; ++y) {
+    const uint8_t *row = fb + y * (PANEL / 8);
+    for (int x = 0; x < PANEL; ++x) {
+      const bool white = (row[x >> 3] & (0x80u >> (x & 7))) != 0;
+      scan[x] = white ? ST77XX_WHITE : ST77XX_BLACK;
     }
-    tft.setAddrWindow(0, VIEW_Y + y, VIEW_W, 1);
-    tft.writePixels(scan, VIEW_W);
+    tft.writePixels(scan, PANEL);
   }
   tft.endWrite();
 }
 
-void presentChrome() {
-  char line[24];
-  if (flashOn) {
-    tft.fillScreen(ST77XX_WHITE);
-    return;
-  }
-
-  if (screen == Screen::Menu) {
-    drawPanelTextCentered("ROOT BEAR", 120, 8, ST77XX_WHITE, 2);
-    drawPanelTextCentered("TAP KEY TO START", 120, HUD_BOT_Y + 8, ST77XX_WHITE, 2);
-    drawPanelTextCentered("HOLD FOR SCORES", 120, HUD_BOT_Y + 28, tft.color565(180, 180, 180), 1);
-  } else if (screen == Screen::Game) {
-    snprintf(line, sizeof(line), "$%d", score);
-    drawPanelText("TIPS", 8, 6, tft.color565(255, 210, 64), 1);
-    drawPanelText(line, 8, 18, ST77XX_WHITE, 3);
-
-    snprintf(line, sizeof(line), "%d", (int)lroundf(timeLeft));
-    const uint16_t timeColor =
-        timeLeft <= 10.0f ? tft.color565(255, 72, 48) : ST77XX_WHITE;
-    drawPanelText("TIME", 168, 6, tft.color565(120, 200, 255), 1);
-    const int tw = (int)strlen(line) * 6 * 4;
-    drawPanelText(line, 232 - tw, 16, timeColor, 4);
-
-    if (showingResult) {
-      const char *grade = "WEAK POUR";
-      if (lastGrade == Grade::Perfect) grade = "PERFECT!";
-      else if (lastGrade == Grade::Good) grade = "CLOSE ENOUGH";
-      else if (lastGrade == Grade::Fail) grade = "OVERFLOW";
-      drawPanelTextCentered(grade, 120, HUD_BOT_Y + 6, ST77XX_WHITE, 2);
-      snprintf(line, sizeof(line), "+$%d", lastPourScore);
-      drawPanelTextCentered(line, 120, HUD_BOT_Y + 28, tft.color565(255, 210, 64), 2);
-    } else {
-      drawPanelTextCentered("HOLD KEY TO POUR", 120, HUD_BOT_Y + 16, ST77XX_WHITE, 2);
-    }
-  } else if (screen == Screen::TimeUp) {
-    drawPanelTextCentered("TIME'S UP", 120, 12, ST77XX_WHITE, 3);
-    snprintf(line, sizeof(line), "SCORE $%d", score);
-    drawPanelTextCentered(line, 120, HUD_BOT_Y + 14, tft.color565(255, 210, 64), 2);
-  } else if (screen == Screen::Scores) {
-    drawPanelTextCentered("HIGH SCORES", 120, 10, ST77XX_WHITE, 2);
-    snprintf(line, sizeof(line), "POURS %d", beerCount);
-    drawPanelTextCentered(line, 120, HUD_BOT_Y + 8, ST77XX_WHITE, 2);
-    drawPanelTextCentered("TAP KEY FOR MENU", 120, HUD_BOT_Y + 28, tft.color565(180, 180, 180), 1);
-  } else if (screen == Screen::GameOver) {
-    snprintf(line, sizeof(line), "SCORE $%d", score);
-    drawPanelTextCentered(line, 120, 12, ST77XX_WHITE, 2);
-    drawPanelTextCentered("TAP: PLAY AGAIN", 120, HUD_BOT_Y + 8, ST77XX_WHITE, 2);
-    drawPanelTextCentered("HOLD: MENU", 120, HUD_BOT_Y + 28, tft.color565(180, 180, 180), 1);
-  } else if (screen == Screen::NewHigh) {
-    drawPanelTextCentered("NEW HIGH SCORE", 120, 10, tft.color565(255, 210, 64), 2);
-    snprintf(line, sizeof(line), "$%d", score);
-    drawPanelTextCentered(line, 120, HUD_BOT_Y + 10, ST77XX_WHITE, 3);
-  }
-}
-
 bool bootDown() { return gpio_get_level(static_cast<gpio_num_t>(kBootPin)) == 0; }
 
-bool gpio3Down() { return gpio_get_level(static_cast<gpio_num_t>(kKeyPin)) == 0; }
-
-bool keyDownRaw() {
-  const bool ext = gpio3Down();
-  if (!ext) {
-    if (keyIgnored) Serial.println("GPIO3 key opened; key enabled");
-    keyIgnored = false;
-  }
-  return bootDown() || (!keyIgnored && ext);
+bool gpio3Down() {
+  const int level = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
+  return keyActiveLow ? level == 0 : level == 1;
 }
+
+bool keyDownRaw() { return bootDown() || gpio3Down(); }
 
 void postKey(KeyEvent event) {
   if (keyQueue != nullptr) xQueueSend(keyQueue, &event, 0);
@@ -704,14 +800,29 @@ void keyTask(void *arg) {
 void configureKeys() {
   gpio_reset_pin(static_cast<gpio_num_t>(kKeyPin));
   gpio_reset_pin(static_cast<gpio_num_t>(kBootPin));
-  pinMode(kKeyPin, INPUT_PULLUP);
   pinMode(kBootPin, INPUT_PULLUP);
-  delay(15);
-  keyIgnored = gpio3Down();
-  if (keyIgnored) Serial.println("GPIO3 is low at boot; ignoring it until it opens");
+
+  pinMode(kKeyPin, INPUT_PULLUP);
+  delay(8);
+  const int pulledUp = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
+  pinMode(kKeyPin, INPUT_PULLDOWN);
+  delay(8);
+  const int pulledDown = gpio_get_level(static_cast<gpio_num_t>(kKeyPin));
+
+  // Idle high with a pull-up: switch to GND. Idle low with a pull-down: 3-pin active-high module.
+  if (pulledUp == 1) {
+    keyActiveLow = true;
+    pinMode(kKeyPin, INPUT_PULLUP);
+  } else {
+    keyActiveLow = false;
+    pinMode(kKeyPin, INPUT_PULLDOWN);
+  }
+  delay(8);
   keyHeld = keyDownRaw();
-  Serial.printf("Root Bear keys: GPIO3=%d BOOT=%d (GPIO3 active-low, BOOT backup)\n",
-                gpio3Down() ? 0 : 1, bootDown() ? 0 : 1);
+  Serial.printf("Root Bear keys: GPIO3=%d BOOT=%d (%s, BOOT backup)\n",
+                gpio_get_level(static_cast<gpio_num_t>(kKeyPin)), bootDown() ? 0 : 1,
+                keyActiveLow ? "GPIO3 active-low" : "GPIO3 active-high");
+  (void)pulledDown;
 }
 
 void loadScores() {
@@ -786,6 +897,10 @@ void startMoveArm(float y) {
   armMoveT = 0;
 }
 
+float armTargetY() {
+  return (float)(glassTop() + goalY() - armTipY);
+}
+
 void resetGlass() {
   const Order order = nextOrder();
   glass = glassDef(order.glass);
@@ -800,13 +915,13 @@ void resetGlass() {
 
 void spawnCustomer() {
   resetGlass();
-  startMoveBeer(kBeerStartX, kBeerIdleX, kEnterTime, false);
+  startMoveBeer(kBeerStartX, (float)glassIdleX(), kEnterTime, false);
   bearX = kBearIdleX;
-  bearY = kBearIdleY + 200;
+  bearY = kBearIdleY + 140;
   startMoveBear(kBearIdleX, kBearIdleY);
   bearState = BearState::Neutral;
-  const float worldGoal = kBeerY + goalY() - 13;
-  startMoveArm(worldGoal - 13);
+  armY = 230;
+  startMoveArm(armTargetY());
 }
 
 void beginGame() {
@@ -819,7 +934,7 @@ void beginGame() {
   perfectSplash = false;
   flashOn = false;
   buildDeck();
-  armY = 240;
+  armY = 230;
   spawnCustomer();
   screen = Screen::Game;
 }
@@ -839,7 +954,7 @@ void finishPour() {
   score += lastPourScore;
   showingResult = true;
   resultUntil = millis() / 1000.0f + kResultTime;
-  startMoveArm(400);
+  startMoveArm(230);
   perfectSplash = lastGrade == Grade::Perfect;
   if (lastGrade == Grade::Fail) {
     bearState = BearState::Rage;
@@ -862,31 +977,47 @@ void endGame() {
 }
 
 void drawMenu() {
-  clearFb(true);
-  drawBitmap(rootbear_art::mainMenu, 200, 120);
-  drawBitmap(rootbear_art::menuBubble1, 200, (int)lroundf(bubble1Y));
-  drawBitmap(rootbear_art::menuBubble2, 200, (int)lroundf(bubble2Y));
-  drawBitmap(rootbear_art::highScoreButton, 340, 225);
+  clearFb(false);
+  drawBitmap(rootbear_art::menu, 0, 0);
 }
 
 void drawScores() {
   clearFb(false);
-  drawBitmap(rootbear_art::allHighScores, 200, 120);
+  drawBitmap(rootbear_art::scores, 0, 0);
   char line[28];
   for (int i = 0; i < 3; ++i) {
-    snprintf(line, sizeof(line), "%s  $%d", highs[i].name, highs[i].score);
-    drawTextCentered(line, 200, 70 + i * 28, true, 3);
+    snprintf(line, sizeof(line), "%d. %s", i + 1, highs[i].name);
+    drawTextCentered(line, 120, 18 + i * 36, true, 2);
+    snprintf(line, sizeof(line), "$%d", highs[i].score);
+    drawHudGlyphs(line, 120 - 8 * (int)strlen(line), 36 + i * 36);
   }
+  snprintf(line, sizeof(line), "POURS %d", beerCount);
+  drawTextCentered(line, 120, 128, true, 1);
 }
 
 void drawGameOver() {
-  clearFb(true);
-  drawBitmap(rootbear_art::gameOver, 200, 120);
+  clearFb(false);
+  drawBitmap(rootbear_art::gameOver, 0, 0);
+  char line[20];
+  snprintf(line, sizeof(line), "$%d", score);
+  drawHudGlyphs(line, 120 - 8 * (int)strlen(line), 198);
+  drawTextCentered("TAP PLAY AGAIN", 120, 224, true, 1);
 }
 
 void drawNewHigh() {
-  clearFb(true);
-  drawBitmap(rootbear_art::newHighScore, 200, 120);
+  clearFb(false);
+  drawBitmap(rootbear_art::newHigh, 0, 0);
+  char line[16];
+  snprintf(line, sizeof(line), "$%d", score);
+  drawHudGlyphs(line, 120 - 8 * (int)strlen(line), 210);
+}
+
+void drawTimeUp() {
+  clearFb(false);
+  drawBitmap(rootbear_art::timesUp, 0, 0);
+  char line[16];
+  snprintf(line, sizeof(line), "$%d", score);
+  drawHudGlyphs(line, 120 - 8 * (int)strlen(line), 208);
 }
 
 void updateMoves(float dt) {
@@ -908,6 +1039,8 @@ void updateMoves(float dt) {
   if (armMoveT < 1) {
     armMoveT = clampf(armMoveT + dt / 0.5f, 0, 1);
     armY = armFrom + (armTo - armFrom) * easeInOutCubic(armMoveT);
+  } else if (!showingResult && !perfectSplash) {
+    armY = armTargetY();
   }
 }
 
@@ -949,10 +1082,11 @@ void setup() {
   configureKeys();
   randomSeed(micros() ^ (uint32_t)gpio3Down() ^ ((uint32_t)bootDown() << 8));
   loadScores();
+  measureArmTip();
 
   tftSpi.begin(TFT_SCLK, -1, TFT_MOSI, -1);
   tft.init(240, 240, SPI_MODE3);
-  tft.setSPISpeed(8000000);
+  tft.setSPISpeed(40000000);
   tft.setRotation(2);
   tft.fillScreen(ST77XX_BLACK);
 
@@ -963,7 +1097,7 @@ void setup() {
   nextBlinkAt = millis() + 800;
   drawMenu();
   present();
-  presentChrome();
+  Serial.println("Root Bear native 240x240 ready");
 }
 
 void loop() {
@@ -982,18 +1116,14 @@ void loop() {
   if (blinking && now >= blinkUntil) blinking = false;
 
   if (screen == Screen::Menu) {
-    menuTime += dt * 6.0f;
-    bubble1Y = 120 + sinf(menuTime) * 2.0f;
-    bubble2Y = 120 + sinf(menuTime + 10) * 1.2f;
     drawMenu();
     present();
-    presentChrome();
   } else if (screen == Screen::Wipe) {
     clearFb(false);
-    if (wipeFrame < rootbear_art::wipeCount) drawBitmap(rootbear_art::wipeFrames[wipeFrame], 200, 120);
+    if (wipeFrame < rootbear_art::wipeCount) drawBitmap(rootbear_art::wipeFrames[wipeFrame], 0, 0);
+    else clearFb(true);
     present();
-    presentChrome();
-    if (now - wipeAt >= 40) {
+    if (now - wipeAt >= 70) {
       wipeAt = now;
       ++wipeFrame;
       if (wipeFrame > rootbear_art::wipeCount) {
@@ -1007,16 +1137,23 @@ void loop() {
     streamTime += 10.0f * (1.0f + openPercent);
 
     if (!transitioning && pouring && !showingResult) {
-      if (keyHeld) openPercent = clampf(openPercent + dt * kTapRampPerSec, 0.0f, 1.0f);
-      else openPercent = 0.0f;
-      if (!timerRunning && openPercent > 0.05f) timerRunning = true;
-      if (openPercent > 0.05f) pourStarted = true;
-      updateBeer(dt);
-      const float fill = filledPercent();
-      if (fill > kVeryNervousFill) bearState = BearState::VeryNervous;
-      else if (fill > kNervousFill) bearState = BearState::Nervous;
-      else bearState = BearState::Neutral;
-      if ((pourStarted && !keyHeld) || overflowed) finishPour();
+      if (keyHeld) {
+        openPercent = clampf(openPercent + dt * kTapRampUpPerSec, 0.0f, 1.0f);
+        if (!timerRunning && openPercent > 0.02f) timerRunning = true;
+        if (openPercent > 0.02f) pourStarted = true;
+        updateBeer(dt);
+        const float fill = filledPercent();
+        if (fill > kVeryNervousFill) bearState = BearState::VeryNervous;
+        else if (fill > kNervousFill) bearState = BearState::Nervous;
+        else bearState = BearState::Neutral;
+        if (overflowed) finishPour();
+      } else if (pourStarted) {
+        openPercent = 0;
+        finishPour();
+      } else {
+        openPercent = 0;
+        updateBeer(dt * 0.15f);
+      }
     } else if (!showingResult) {
       openPercent = 0;
       updateBeer(dt * 0.15f);
@@ -1031,7 +1168,7 @@ void loop() {
       showingResult = false;
       perfectSplash = false;
       startMoveBeer(beerX, kBeerEndX, kLeaveTime, true);
-      startMoveBear(kBearIdleX - 200, kBearIdleY);
+      startMoveBear(kBearIdleX - 110, kBearIdleY);
       beersPoured += 1;
     }
     if (beerMoveOut && beerMoveT >= 1 && screen == Screen::Game) spawnCustomer();
@@ -1039,29 +1176,21 @@ void loop() {
     if (screen == Screen::Game) {
       drawPlayfield();
       present();
-      presentChrome();
     }
   } else if (screen == Screen::TimeUp) {
-    clearFb(false);
-    drawBitmap(rootbear_art::timeUp, 200, 120);
+    drawTimeUp();
     present();
-    presentChrome();
     if ((now / 1000.0f) >= resultUntil) {
       screen = isHighScore(score) ? Screen::NewHigh : Screen::GameOver;
     }
   } else if (screen == Screen::NewHigh) {
     drawNewHigh();
     present();
-    presentChrome();
   } else if (screen == Screen::GameOver) {
     drawGameOver();
     present();
-    presentChrome();
   } else if (screen == Screen::Scores) {
     drawScores();
     present();
-    presentChrome();
   }
-
-  delay(8);
 }
