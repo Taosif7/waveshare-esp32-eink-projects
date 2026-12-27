@@ -47,10 +47,19 @@ constexpr float kNervousFill = 0.25f;
 constexpr float kVeryNervousFill = 0.5f;
 constexpr float kBeerStartX = 250.0f;
 constexpr float kBeerEndX = -90.0f;
-constexpr float kBearIdleX = -6.0f;
-constexpr float kBearIdleY = 96.0f;
-constexpr int kBearShoulderX = 88;
-constexpr int kBearShoulderY = 78;
+constexpr float kBearIdleX = (float)rootbear_art::kBearIdleX;
+constexpr float kBearIdleY = (float)rootbear_art::kBearIdleY;
+constexpr int kBearW = rootbear_art::kBearW;
+constexpr int kBearH = rootbear_art::kBearH;
+constexpr int kBearAnimPad = 6;  // rage shake is random(-6, 7)
+// Same screen shoulder as the old 96x112 bear at (-6, 96): (-6+88, 96+78) = (82, 174).
+constexpr int kBearShoulderX = 99;
+constexpr int kBearShoulderY = 120;
+// Old walk-in started with the 112px frame top at y=236, behind the counter.
+// Keep that start row so the taller 154px frame still begins fully hidden.
+constexpr float kBearEnterFromY = 236.0f;
+// Old exit offset 110 = frame width 96 + 14. Keep the same off-screen margin.
+constexpr float kBearExitPad = 14.0f;
 constexpr int kArmHandBottom = 36;
 constexpr int kItemsTop = 153;
 constexpr uint32_t kDebounceMs = 25;
@@ -201,9 +210,9 @@ float beerMoveT = 1;
 float beerMoveDur = kEnterTime;
 bool beerMoveOut = false;
 float bearX = kBearIdleX;
-float bearY = kBearIdleY + 140;
+float bearY = kBearEnterFromY;
 float bearFromX = kBearIdleX;
-float bearFromY = kBearIdleY + 140;
+float bearFromY = kBearEnterFromY;
 float bearToX = kBearIdleX;
 float bearToY = kBearIdleY;
 float bearMoveT = 1;
@@ -326,6 +335,28 @@ void drawBitmap(const rootbear_art::Bitmap &bmp, int x, int y) {
       setPx(x + lx, y + ly, bitAt(bmp.bits, bmp.stride, lx, ly));
     }
   }
+}
+
+void restorePlayBgRect(int x, int y, int w, int h) {
+  const int x0 = x < 0 ? 0 : x;
+  const int y0 = y < 0 ? 0 : y;
+  const int x1 = x + w > PANEL ? PANEL : x + w;
+  const int y1 = y + h > PANEL ? PANEL : y + h;
+  for (int py = y0; py < y1; ++py) {
+    for (int px = x0; px < x1; ++px) setPx(px, py, playBgWhite(px, py));
+  }
+}
+
+void restoreBearRegion() {
+  const int x = (int)lroundf(bearX) - kBearAnimPad;
+  int y = (int)lroundf(bearY) - kBearAnimPad;
+  int h = kBearH + kBearAnimPad * 2;
+  // Keep the HUD band (y=0..27) intact even if a future frame grows upward.
+  if (y < 28) {
+    h -= 28 - y;
+    y = 28;
+  }
+  restorePlayBgRect(x, y, kBearW + kBearAnimPad * 2, h);
 }
 
 void drawBitmapClippedY(const rootbear_art::Bitmap &bmp, int x, int y, int yMax) {
@@ -729,6 +760,7 @@ void drawPlayfield() {
   drawBitmap(rootbear_art::playBg, 0, 0);
   if (perfectSplash) drawBitmap(rootbear_art::perfect, 0, 0);
   else {
+    restoreBearRegion();
     drawBear();
     drawArm();
   }
@@ -966,7 +998,7 @@ void spawnCustomer() {
   resetGlass();
   startMoveBeer(kBeerStartX, (float)glassIdleX(), kEnterTime, false);
   bearX = kBearIdleX;
-  bearY = kBearIdleY + 140;
+  bearY = kBearEnterFromY;
   startMoveBear(kBearIdleX, kBearIdleY);
   bearState = BearState::Neutral;
   armY = 230;
@@ -1220,7 +1252,7 @@ void loop() {
       showingResult = false;
       perfectSplash = false;
       startMoveBeer(beerX, kBeerEndX, kLeaveTime, true);
-      startMoveBear(kBearIdleX - 110, kBearIdleY);
+      startMoveBear(kBearIdleX - (float)kBearW - kBearExitPad, kBearIdleY);
       beersPoured += 1;
     }
     if (beerMoveOut && beerMoveT >= 1 && screen == Screen::Game) spawnCustomer();

@@ -67,7 +67,8 @@ The older Playdate zip converter remains in `tools/convert_assets.py`.
 | `play_bg.png`, `menu.png`, `timesup.png`, `gameover.png`, `scores.png`, `newhigh.png`, `perfect.png` | 240×240 | Full-screen backgrounds and result cards |
 | `layout_play.png`, `layout_menu.png` | 240×240 | Composite previews of the play and menu screens |
 | `wipe_00.png` … `wipe_07.png` | 240×240 | Foam wipe frames |
-| `bear_neutral.png`, `bear_blink.png`, `bear_good.png`, `bear_meh.png`, `bear_nervous.png`, `bear_nervous2.png`, `bear_perfect.png`, `bear_rage.png` | 96×112 | Bear reactions |
+| `bear_neutral.png`, `bear_blink.png`, `bear_good.png`, `bear_meh.png`, `bear_nervous.png`, `bear_nervous2.png`, `bear_perfect.png`, `bear_rage.png` | 120×154 | Bear reactions |
+| `bear_anchor.json` | — | Shared bear frame size and screen origin |
 | `bear_arm.png` | 28×72 | Pouring arm |
 | `pint_outline.png`, `pint_fill.png`, `pint_rim.png`, `pint_overflow.png` | 64×108 | Pint layers |
 | `highball_outline.png`, `highball_fill.png`, `highball_rim.png`, `highball_overflow.png` | 52×120 | Highball layers |
