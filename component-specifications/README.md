@@ -31,6 +31,7 @@ Lab notes for the hardware this repo actually drives. Pin numbers, addresses, an
 | `adxl-horizon` | warning notice | UI | BOOT, PWR, external on GP3 (warp) | | attitude |
 | `adxl-ridge` | warning notice | UI | BOOT (menu), PWR (off), external on GP3 (menu / throttle) | | flight |
 | `space-shooter` | C6: warning notice. C3: none | UI, portrait 64×128 | C6: BOOT and RXD. C3: GPIO3, BOOT optional | Move, click pauses | Star lean and ship bank |
+| `rootbear` | | | BOOT backup | Pull to pour, click for menus | |
 | `touch-pot-test` | | UI (C3) | Touch SIG on GPIO4/10/20/21/1; pot SIG on GPIO3 | | |
 | `cocktail-lab` | | UI (C3) | Same pads/pot: flavors + flow tap | | |
 
