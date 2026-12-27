@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#140c18" />
+  <title>Pond Pop</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <canvas id="game" width="426" height="240" aria-label="Pond Pop"></canvas>
+      <div class="ui" id="ui" hidden>
+        <div class="hud" id="hud">
+          <div class="hud-score" id="hud-score">00000</div>
+          <div class="hud-round" id="hud-round">ROUND 1</div>
+          <div class="hud-shots" id="hud-shots" aria-label="Shots"></div>
+          <div class="hud-hits" id="hud-hits" aria-label="Hits"></div>
+        </div>
+        <div class="banner" id="banner" hidden></div>
+        <div class="popup" id="popup" hidden></div>
+        <div class="title-card" id="title-card" hidden>
+          <p class="title-kicker" id="title-kicker">A POND AT DUSK</p>
+          <h1 class="title-name" id="title-name">Pond Pop</h1>
+          <p class="title-prompt" id="title-prompt">Pull the trigger to start</p>
+          <p class="title-mode" id="title-mode">Mouse mode</p>
+          <p class="title-hi" id="title-hi">HI 00000</p>
+        </div>
+        <div class="debug" id="debug" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="start" class="start">
+    <div class="start-card">
+      <p class="start-kicker" id="start-kicker">Pond Pop</p>
+      <h1 class="start-title">Press Start</h1>
+      <p class="start-copy">Unlocks sound, then the pond. Mouse plays when no gun is on the network.</p>
+      <div class="start-actions">
+        <button id="start-btn" class="start-btn" type="button">Start</button>
+        <button id="start-fs-btn" class="start-fs-btn" type="button">Fullscreen</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="fs-btn" class="fs-btn" type="button" hidden>Fullscreen</button>
+  <script src="/sprites.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

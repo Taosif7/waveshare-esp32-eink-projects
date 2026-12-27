@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pond Pop — component wiring layout</title>
+<style>
+:root{color-scheme:dark;--bg:#111816;--ink:#f2f1e5;--muted:#aebdb0;--gold:#ffd166;--steel:#b8c2c6;--teal:#49d4c7;--coral:#ff866d;--purple:#a99cff;--green:#bfdf77}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#2e4135 0,transparent 48%),var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1540px;margin:auto;padding:25px 15px 42px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1460px;margin:0 auto 12px}.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-weight:800;font-size:.74rem;color:var(--green)}h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;letter-spacing:-.035em;margin:4px 0}.lead{color:var(--muted);margin:3px 0}.voltage{padding:8px 14px;border:1px solid #75643b;border-radius:999px;color:#ffe29a;background:#4c3b1e33;font-weight:800;white-space:nowrap}.selector{display:flex;align-items:center;justify-content:center;gap:8px;margin:15px}.selector span{font-size:.85rem;color:var(--muted)}.sensorName{font-size:.9rem;color:var(--ink);border:1px solid #506451;border-radius:9px;padding:8px 12px;background:#1c2b23}.canvas{background:#e7eadf;border:1px solid #586c5c;border-radius:16px;padding:8px;box-shadow:0 22px 70px #0005;overflow:hidden}.diagram{width:100%;height:auto;display:block}.key{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:12px 0;color:var(--muted);font-size:.82rem}.key span{display:inline-flex;align-items:center;gap:7px}.key i{width:18px;height:5px;border-radius:8px;display:inline-block}.notes{display:flex;gap:12px;flex-wrap:wrap;max-width:1460px;margin:14px auto}.note{flex:1 1 260px;border:1px solid #33483d;border-radius:12px;padding:13px 15px;background:#1a2520;color:var(--muted);font-size:.88rem}.note b{color:var(--ink)}.note .amber{color:#ffe19a}.sources{max-width:1460px;margin:8px auto;color:#91a293;font-size:.78rem}.sources a{color:#80d8cd}.wire{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.pwr{stroke:#eeb543}.gnd{stroke:#71808d}.i2c{stroke:#18a9a0}.trig{stroke:#e05f47}.adc{stroke:#7867d7}.hole{fill:#18211d;stroke:#f5f4e8;stroke-width:3}.ring{fill:#c99731;stroke:#f7d875;stroke-width:3}.pcb{fill:#235c4b;stroke:#133c31;stroke-width:4}.pcbLite{fill:#31745c}.chip{fill:#171d21;stroke:#a8b2b5;stroke-width:2}.silk{fill:#e5eee2;font:700 14px ui-monospace,monospace}.silkSmall{fill:#bdd2c0;font:12px system-ui,sans-serif}.boardPin{fill:#17211d;stroke:#d9b451;stroke-width:4}.part{fill:#d3dad2;stroke:#718078;stroke-width:2}.screen{fill:#26343a;stroke:#a5b2b2;stroke-width:2}.compText{fill:#16221b;font:700 16px system-ui,sans-serif}.compSmall{fill:#45554a;font:13px system-ui,sans-serif}.componentBody{fill:#d9e2d5;stroke:#7e9380;stroke-width:2}.componentTop{fill:#8aa88b}.portLabel{fill:#26382d;font:700 15px ui-monospace,monospace}.pcbLabel{fill:#d5e5d7;font:700 13px system-ui,sans-serif}.jumper{fill:none;stroke:#71808d;stroke-width:4;stroke-dasharray:7 6;stroke-linecap:round;stroke-linejoin:round}.adxlPcb{fill:#1855a3;stroke:#0c3270;stroke-width:4}.adxlChip{fill:#25292c;stroke:#9ca8aa;stroke-width:2}.adxlChipText{fill:#e2e7e3;font:700 16px system-ui,sans-serif}.adxlChipSub{fill:#aebbb7;font:13px system-ui,sans-serif}.adxlPart{fill:#d7ddd1;stroke:#738476;stroke-width:2}.adxlName{fill:#edf4e9;font:800 18px system-ui,sans-serif;letter-spacing:2px}.adxlLabel{fill:#f4f5ed;font:700 15px ui-monospace,monospace}.adxlNote{fill:#dce8e1;font:13px system-ui,sans-serif}.adxlPad{fill:#d8a842;stroke:#ffdc77;stroke-width:2}.adxlHole{fill:#58401a;stroke:#ffdb76;stroke-width:1}.adxlMount{fill:#d9dfd3;stroke:#adb7ad;stroke-width:3}.adxlMountInner{fill:#173b72;stroke:#d9dfd3;stroke-width:2}@media(max-width:700px){main{padding:15px 5px 28px}.canvas{padding:2px;border-radius:9px}.key{gap:8px;font-size:.74rem}.voltage{font-size:.73rem;white-space:normal;text-align:center}.selector{margin:10px 2px;flex-wrap:wrap}}
+</style></head>
+<body><main>
+<header><div><div class="eyebrow">Pond Pop · component layout</div><h1>Wire the modules to the ESP32-C3</h1><p class="lead">The ADXL345 board and its eight pad labels follow the photo you supplied.</p></div><div class="voltage">3.3 V only · no 5 V</div></header>
+<div class="selector"><span>Sensor shown:</span><strong class="sensorName">ADXL345 breakout · pin order from your photo</strong></div>
+<div class="canvas"><svg class="diagram" viewBox="0 0 1440 860" role="img" aria-labelledby="title desc">
+<title id="title">Pond Pop wiring layout with recreated electronic components</title><desc id="desc">A vector ESP32-C3 Super Mini board and vector sensor, button, and joystick modules. Colored wires connect the visible pin holes.</desc>
+<defs><filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".22"/></filter><linearGradient id="usb" x2="0" y2="1"><stop stop-color="#eff2ed"/><stop offset="1" stop-color="#9ca9a3"/></linearGradient></defs>
+<!-- The wires are routed around the boards; no line passes through a component body. -->
+<g id="mpuWires" style="display:none">
+ <path class="wire pwr" d="M860 380 H930 V105 H380 V220 H360"/>
+ <path class="wire gnd" d="M860 330 H970 V805 H380 V260 H360"/>
+ <path class="wire i2c" d="M360 300 H410 V330 H460"/>
+ <path class="wire i2c" d="M360 340 H435 V380 H460"/>
+</g>
+<g id="adxlWires">
+ <path class="wire pwr" d="M860 380 H930 V105 H380 V210 H360"/>
+ <path class="wire gnd" d="M860 330 H970 V805 H380 V170 H360"/>
+ <path class="wire i2c" d="M360 410 H410 V330 H460"/>
+ <path class="wire i2c" d="M360 450 H435 V380 H460"/>
+</g>
+<!-- Trigger: GPIO3, board 3V3 and GND -->
+<path class="wire pwr" d="M860 380 H900 V260 H1040"/>
+<path class="wire gnd" d="M860 330 H935 V310 H1040"/>
+<path class="wire trig" d="M860 480 H980 V360 H1040"/>
+<!-- Optional joystick: board 3V3/GND and ADC GPIO1/GPIO0 -->
+<path class="wire pwr" d="M860 380 H905 V550 H1040"/>
+<path class="wire gnd" d="M860 330 H940 V600 H1040"/>
+<path class="wire adc" d="M860 580 H985 V700 H1040"/>
+<path class="wire adc" d="M860 630 H1005 V650 H1040"/>
+
+<!-- Vector recreated ESP32-C3 Super Mini board, USB connector at top. -->
+<g filter="url(#shadow)">
+ <rect class="pcb" x="460" y="190" width="400" height="550" rx="24"/>
+ <rect class="pcbLite" x="478" y="210" width="364" height="510" rx="17"/>
+ <rect x="583" y="168" width="154" height="62" rx="14" fill="url(#usb)" stroke="#7c8983" stroke-width="3"/><rect x="613" y="185" width="94" height="28" rx="10" fill="#263036"/><path d="M595 223h130" stroke="#b5c0ba" stroke-width="5"/>
+ <text class="pcbLabel" x="660" y="252" text-anchor="middle">ESP32-C3 SUPER MINI</text>
+ <rect class="chip" x="570" y="385" width="180" height="164" rx="10"/><text x="660" y="455" text-anchor="middle" fill="#e2e8e2" font-family="system-ui" font-size="20" font-weight="800">ESP32</text><text x="660" y="480" text-anchor="middle" fill="#aeb9b4" font-family="system-ui" font-size="14">C3 · Wi-Fi</text>
+ <rect class="part" x="555" y="286" width="55" height="26" rx="5"/><rect class="part" x="710" y="286" width="55" height="26" rx="5"/><text class="silkSmall" x="660" y="304" text-anchor="middle">BOOT / RESET</text>
+ <rect class="screen" x="600" y="595" width="120" height="48" rx="5"/><text class="silkSmall" x="660" y="625" text-anchor="middle">RF SHIELD</text>
+ <circle cx="495" cy="700" r="6" fill="#d0d8cc"/><circle cx="825" cy="700" r="6" fill="#d0d8cc"/>
+ <!-- Left header labels and eight pin holes -->
+ <text class="silk" x="485" y="285">GPIO5</text><text class="silk" x="485" y="335">GPIO6</text><text class="silk" x="485" y="385">GPIO7</text><text class="silk" x="485" y="435">GPIO8</text><text class="silk" x="485" y="485">GPIO9</text><text class="silk" x="485" y="535">GPIO10</text><text class="silk" x="485" y="585">GPIO20</text><text class="silk" x="485" y="635">GPIO21</text>
+ <!-- Right header labels and eight pin holes -->
+ <text class="silk" x="835" y="285" text-anchor="end">5V</text><text class="silk" x="835" y="335" text-anchor="end">GND</text><text class="silk" x="835" y="385" text-anchor="end">3V3</text><text class="silk" x="835" y="435" text-anchor="end">GPIO4</text><text class="silk" x="835" y="485" text-anchor="end">GPIO3</text><text class="silk" x="835" y="535" text-anchor="end">GPIO2</text><text class="silk" x="835" y="585" text-anchor="end">GPIO1</text><text class="silk" x="835" y="635" text-anchor="end">GPIO0</text>
+ <g><circle class="boardPin" cx="460" cy="280" r="12"/><circle class="boardPin" cx="460" cy="330" r="12"/><circle class="boardPin" cx="460" cy="380" r="12"/><circle class="boardPin" cx="460" cy="430" r="12"/><circle class="boardPin" cx="460" cy="480" r="12"/><circle class="boardPin" cx="460" cy="530" r="12"/><circle class="boardPin" cx="460" cy="580" r="12"/><circle class="boardPin" cx="460" cy="630" r="12"/>
+ <circle class="boardPin" cx="860" cy="280" r="12"/><circle class="boardPin" cx="860" cy="330" r="12"/><circle class="boardPin" cx="860" cy="380" r="12"/><circle class="boardPin" cx="860" cy="430" r="12"/><circle class="boardPin" cx="860" cy="480" r="12"/><circle class="boardPin" cx="860" cy="530" r="12"/><circle class="boardPin" cx="860" cy="580" r="12"/><circle class="boardPin" cx="860" cy="630" r="12"/></g>
+</g>
+
+<!-- MPU6050 / GY-521 breakout recreated as a small PCB and header. -->
+<g id="mpuModule" style="display:none" filter="url(#shadow)">
+ <rect class="componentBody" x="40" y="170" width="320" height="270" rx="14"/><rect class="componentTop" x="40" y="170" width="320" height="42" rx="14"/><path d="M40 198h320" stroke="#8aa88b" stroke-width="18"/><text class="compText" x="58" y="198">MPU6050 · GY-521</text>
+ <rect class="screen" x="120" y="260" width="120" height="88" rx="12"/><text x="180" y="297" text-anchor="middle" fill="#e5eae3" font-family="system-ui" font-weight="800" font-size="16">MPU</text><text x="180" y="322" text-anchor="middle" fill="#9ead9f" font-family="system-ui" font-size="13">6050</text><circle cx="70" cy="232" r="7" fill="#9aad9e"/><circle cx="330" cy="232" r="7" fill="#9aad9e"/>
+ <text class="portLabel" x="340" y="225" text-anchor="end">VCC</text><text class="portLabel" x="340" y="265" text-anchor="end">GND</text><text class="portLabel" x="340" y="305" text-anchor="end">SDA</text><text class="portLabel" x="340" y="345" text-anchor="end">SCL</text><text class="portLabel" x="340" y="385" text-anchor="end">AD0</text><text class="compSmall" x="58" y="415">I²C address 0x68</text>
+ <path class="jumper" d="M360 380 H325 V260 H360"/><circle class="hole" cx="360" cy="220" r="9"/><circle class="hole" cx="360" cy="260" r="9"/><circle class="hole" cx="360" cy="300" r="9"/><circle class="hole" cx="360" cy="340" r="9"/><circle class="hole" cx="360" cy="380" r="9"/>
+</g>
+<!-- ADXL345 alternative breakout, with direct local address-select jumpers. -->
+<g id="adxlModule" filter="url(#shadow)">
+ <rect class="adxlPcb" x="40" y="130" width="320" height="360" rx="12"/>
+ <circle class="adxlMount" cx="83" cy="165" r="15"/><circle class="adxlMountInner" cx="83" cy="165" r="7"/><circle class="adxlMount" cx="95" cy="457" r="15"/><circle class="adxlMountInner" cx="95" cy="457" r="7"/>
+ <rect class="adxlChip" x="135" y="273" width="92" height="94" rx="7"/><text class="adxlChipText" x="181" y="310" text-anchor="middle">ADXL</text><text class="adxlChipSub" x="181" y="333" text-anchor="middle">345</text>
+ <rect class="adxlPart" x="252" y="219" width="43" height="24" rx="4" transform="rotate(-18 273 231)"/><rect class="adxlPart" x="252" y="391" width="40" height="19" rx="4" transform="rotate(-18 272 400)"/>
+ <text class="adxlName" x="290" y="345" transform="rotate(-90 290 345)">ADXL345</text>
+ <path class="jumper" d="M360 250 H275 V210 H360"/><path class="jumper" d="M360 370 H260 V170 H360"/>
+ <text class="adxlLabel" x="340" y="175" text-anchor="end">GND</text><text class="adxlLabel" x="340" y="215" text-anchor="end">VCC</text><text class="adxlLabel" x="340" y="255" text-anchor="end">CS</text><text class="adxlLabel" x="340" y="295" text-anchor="end">INT1</text><text class="adxlLabel" x="340" y="335" text-anchor="end">INT2</text><text class="adxlLabel" x="340" y="375" text-anchor="end">SDO</text><text class="adxlLabel" x="340" y="415" text-anchor="end">SDA</text><text class="adxlLabel" x="340" y="455" text-anchor="end">SCL</text>
+ <text class="adxlNote" x="58" y="480">I²C · 0x53 · INT1 / INT2 unused</text>
+ <circle class="adxlPad" cx="360" cy="170" r="11"/><circle class="adxlHole" cx="360" cy="170" r="5"/><circle class="adxlPad" cx="360" cy="210" r="11"/><circle class="adxlHole" cx="360" cy="210" r="5"/><circle class="adxlPad" cx="360" cy="250" r="11"/><circle class="adxlHole" cx="360" cy="250" r="5"/><circle class="adxlPad" cx="360" cy="290" r="11"/><circle class="adxlHole" cx="360" cy="290" r="5"/><circle class="adxlPad" cx="360" cy="330" r="11"/><circle class="adxlHole" cx="360" cy="330" r="5"/><circle class="adxlPad" cx="360" cy="370" r="11"/><circle class="adxlHole" cx="360" cy="370" r="5"/><circle class="adxlPad" cx="360" cy="410" r="11"/><circle class="adxlHole" cx="360" cy="410" r="5"/><circle class="adxlPad" cx="360" cy="450" r="11"/><circle class="adxlHole" cx="360" cy="450" r="5"/>
+</g>
+
+<!-- Three-pin trigger breakout and button cap. -->
+<g filter="url(#shadow)"><rect class="componentBody" x="1040" y="220" width="340" height="200" rx="14"/><rect class="componentTop" x="1040" y="220" width="340" height="42" rx="14"/><path d="M1040 248h340" stroke="#8aa88b" stroke-width="18"/><text class="compText" x="1070" y="248">TRIGGER BUTTON MODULE</text>
+ <rect x="1150" y="284" width="120" height="94" rx="12" fill="#34473b" stroke="#667b69" stroke-width="2"/><circle cx="1210" cy="326" r="26" fill="#d45d48" stroke="#f4aa72" stroke-width="5"/><rect x="1197" y="361" width="26" height="12" rx="4" fill="#b2beb2"/>
+ <text class="portLabel" x="1070" y="265">VCC</text><text class="portLabel" x="1070" y="315">GND</text><text class="portLabel" x="1070" y="365">SIG</text><text class="compSmall" x="1070" y="397">active-high · press = 3V3</text>
+ <circle class="hole" cx="1040" cy="260" r="9"/><circle class="hole" cx="1040" cy="310" r="9"/><circle class="hole" cx="1040" cy="360" r="9"/></g>
+<!-- Optional joystick breakout, stick and two axis potentiometers. -->
+<g filter="url(#shadow)"><rect class="componentBody" x="1040" y="510" width="340" height="250" rx="14"/><rect class="componentTop" x="1040" y="510" width="340" height="42" rx="14"/><path d="M1040 538h340" stroke="#8aa88b" stroke-width="18"/><text class="compText" x="1070" y="538">ANALOG JOYSTICK</text>
+ <circle cx="1210" cy="640" r="68" fill="#526558" stroke="#293b30" stroke-width="5"/><circle cx="1210" cy="640" r="47" fill="#26352e" stroke="#95a793" stroke-width="4"/><path d="M1210 640 L1231 601" stroke="#c8d2c8" stroke-width="17" stroke-linecap="round"/><circle cx="1231" cy="601" r="15" fill="#e2e6da" stroke="#768477" stroke-width="3"/>
+ <text class="portLabel" x="1070" y="555">VCC</text><text class="portLabel" x="1070" y="605">GND</text><text class="portLabel" x="1070" y="655">VRx</text><text class="portLabel" x="1070" y="705">VRy</text>
+ <circle class="hole" cx="1040" cy="550" r="9"/><circle class="hole" cx="1040" cy="600" r="9"/><circle class="hole" cx="1040" cy="650" r="9"/><circle class="hole" cx="1040" cy="700" r="9"/><text class="compSmall" x="1070" y="737">optional last-resort aim</text></g>
+
+<!-- Color endpoints sit in the board/module holes, not beside them. -->
+<g><circle class="ring" cx="460" cy="330" r="5"/><circle class="ring" cx="460" cy="380" r="5"/><circle class="ring" cx="860" cy="330" r="5"/><circle class="ring" cx="860" cy="380" r="5"/><circle class="ring" cx="860" cy="480" r="5"/><circle class="ring" cx="860" cy="580" r="5"/><circle class="ring" cx="860" cy="630" r="5"/></g>
+<text class="compSmall" x="40" y="490">I²C: GPIO6 = SDA · GPIO7 = SCL</text><text class="compSmall" x="1035" y="800">GPIO3 trigger · GPIO0 = VRx · GPIO1 = VRy</text>
+</svg></div>
+<div class="key"><span><i style="background:#eeb543"></i>3V3</span><span><i style="background:#71808d"></i>GND</span><span><i style="background:#18a9a0"></i>SDA / SCL</span><span><i style="background:#e05f47"></i>Trigger signal</span><span><i style="background:#7867d7"></i>Joystick axis</span><span><i style="background:#71808d;border-top:2px dashed #71808d"></i>Module jumper</span></div>
+<section class="notes"><div class="note"><b>Your ADXL345 breakout.</b> Pin order follows your photo: GND, VCC, CS, INT1, INT2, SDO, SDA, SCL. INT1 and INT2 are left open; dashed jumpers set CS high and SDO low for I²C address 0x53.</div><div class="note"><b>Board connections.</b> VCC→3V3, GND→G, SDA→GPIO6, SCL→GPIO7. Trigger SIG→GPIO3. Optional joystick VRx→GPIO0 and VRy→GPIO1.</div><div class="note"><b>Voltage and boot pins.</b> Use 3.3 V for every module. Leave GPIO18/GPIO19 for USB and avoid GPIO2/GPIO8/GPIO9 strap pins.</div></section>
+<p class="sources">Schematic pin positions reflect <a href="src/config.h">pond-pop/src/config.h</a> and <a href="README.md">pond-pop/README.md</a>. Module silhouettes are illustrative; connect by the pin labels printed on your specific breakout.</p>
+</main></body></html>
