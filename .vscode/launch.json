@@ -258,6 +258,22 @@
       }
     },
     {
+      "name": "rootbear",
+      "type": "node",
+      "request": "launch",
+      "preLaunchTask": "flash: rootbear",
+      "runtimeArgs": [
+        "-e",
+        "process.exit(0)"
+      ],
+      "console": "internalConsole",
+      "internalConsoleOptions": "neverOpen",
+      "presentation": {
+        "group": "Flash",
+        "order": 17
+      }
+    },
+    {
       "name": "rps-game",
       "type": "node",
       "request": "launch",
@@ -270,7 +286,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 17
+        "order": 18
       }
     },
     {
@@ -286,7 +302,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 18
+        "order": 19
       }
     },
     {
@@ -302,7 +318,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 19
+        "order": 20
       }
     },
     {
@@ -318,7 +334,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 20
+        "order": 21
       }
     },
     {
@@ -334,7 +350,7 @@
       "internalConsoleOptions": "neverOpen",
       "presentation": {
         "group": "Flash",
-        "order": 21
+        "order": 22
       }
     }
   ]
