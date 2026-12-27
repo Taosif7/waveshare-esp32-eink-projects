@@ -51,3 +51,27 @@ Or **Flash: rootbear**.
 ```sh
 python3 tools/convert_assets.py /path/to/RootBear.pdx.zip src/assets.h
 ```
+
+## Square 240×240 art pack
+
+`art-src/` holds the finished 1-bit sprites for a native 240×240 layout. Placement, glass masks, and draw order are in [art-src/ANCHORS.md](art-src/ANCHORS.md). Conversion scripts live in `art-tools/`.
+
+| Files | Size | Contents |
+|-------|------|----------|
+| `play_bg.png`, `menu.png`, `timesup.png`, `gameover.png`, `scores.png`, `newhigh.png`, `perfect.png` | 240×240 | Full-screen backgrounds and result cards |
+| `layout_play.png`, `layout_menu.png` | 240×240 | Composite previews of the play and menu screens |
+| `wipe_00.png` … `wipe_07.png` | 240×240 | Foam wipe frames |
+| `bear_neutral.png`, `bear_blink.png`, `bear_good.png`, `bear_meh.png`, `bear_nervous.png`, `bear_nervous2.png`, `bear_perfect.png`, `bear_rage.png` | 96×112 | Bear reactions |
+| `bear_arm.png` | 28×72 | Pouring arm |
+| `pint_outline.png`, `pint_fill.png`, `pint_rim.png`, `pint_overflow.png` | 64×108 | Pint layers |
+| `highball_outline.png`, `highball_fill.png`, `highball_rim.png`, `highball_overflow.png` | 52×120 | Highball layers |
+| `shot_outline.png`, `shot_fill.png`, `shot_rim.png`, `shot_overflow.png` | 56×72 | Shot layers |
+| `pitcher_outline.png`, `pitcher_fill.png`, `pitcher_rim.png`, `pitcher_overflow.png` | 72×120 | Pitcher layers |
+| `tap_00.png` … `tap_07.png` | 84×80 | Tap animation |
+| `stream.png` | 12×64 | Pour stream |
+| `goal_0.png`, `goal_1.png` | 64×5 | Goal-line shimmer |
+| `digits.png` | 176×24 | HUD glyphs `0`–`9` and `$` |
+| `glass_masks.json` | — | Per-glass interior spans |
+| `ANCHORS.md` | — | Sprite origins and compositing notes |
+
+`digits.png` is 176×24: 11 glyphs at a 16 px stride. The spec's 160 px width was too narrow. Glyphs are about 17 px tall.
