@@ -62,3 +62,23 @@ brick in front of bunny, debris behind), crumbling groups of 2–3, Grim
 Reaper (pass only while he flees). Difficulty plateaus ~83 m. Death
 freezes the contact frame inverted white, then the YOU DIED tablet.
 Best height persists in NVS.
+
+## JS parity (2026-12-31 audit)
+
+Logic constants/state machines mirror the JS Space version: crank clamp
+0.35 steps/event, title/retry accumulators (0.3 / 1.1 steps, 500 ms death
+guard), barrel spawn/type/speed/interval formulas, swept collision
+(0.02-step substeps), front-only lethality at rel >= -0.25 with rear-pass
+sticking, ear/body boxes, trap phase cycles (spear 3.12 s, spikes 3.32 s,
+reaper 5.95 s, bricks 3.57 s never reviving), activation radii, barrel/trap
+coordination holds, mulberry32 generator (cursor step 10, teaching order,
+unlocks, crumble by 34 m, reaper by 54 m, JS weights/gaps/anchor offsets,
+50 m+ compatible pairs at 22% with gap 8), floor every 17 steps, fixed
+30 fps logic step, 11.55 s cinematic resolving at 11.25 s, death freeze +
+800 ms hold + 360 ms tablet slide (fall: 0.88 s fall, 340 ms hold).
+
+Intentional differences: no Trap Lab (JS-only practice UI), procedural
+wall/trap/Reaper art and frame-cycled hero instead of layered bitmaps/IK
+gait (visual only), best height persisted in NVS (JS keeps it in memory),
+joystick centre button instead of tap/Esc. Hardware feel, panel
+rotation/inversion and real frame rate remain unverified until flashed.

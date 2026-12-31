@@ -81,6 +81,7 @@ void present(){ // dirty-row present: full frame is 115200B (~23ms @40MHz); stat
 int joyCx=2048,joyCy=2048; bool stickReady=false,clickReady=false;
 bool centreDown(){ return (clickReady&&gpio_get_level((gpio_num_t)JOY_SW)==0)||gpio_get_level((gpio_num_t)BOOT_GPIO)==0; }
 int readAxis(int p){int s=0;for(int i=0;i<4;i++)s+=analogRead(p);return s/4;}
+bool stickDeflected(){ if(!stickReady)return false; int dx=readAxis(JOY_X)-joyCx,dy=readAxis(JOY_Y)-joyCy; return dx*dx+dy*dy>280*280; }
 void calibrate(){ long sx=0,sy=0;int mnx=4095,mxx=0,mny=4095,mxy=0;
   for(int i=0;i<24;i++){int x=readAxis(JOY_X),y=readAxis(JOY_Y);sx+=x;sy+=y;mnx=min(mnx,x);mxx=max(mxx,x);mny=min(mny,y);mxy=max(mxy,y);delay(2);}
   joyCx=sx/24;joyCy=sy/24; stickReady=joyCx>900&&joyCx<3200&&joyCy>900&&joyCy<3200&&(mxx-mnx)<220&&(mxy-mny)<220; }
@@ -102,35 +103,39 @@ Screen screen=Screen::Intro;
 float stateT=0, globalT=0;
 float pos=0, bestM=0, runM=0; // pos in steps
 ba::Rng rng(12345);
-struct TrapInst{ ba::Trap type; int anchor; float clock; bool started; int group; float stood[3]; bool collapsed[3]; bool scarred; float reaperOff; };
-TrapInst traps[8]; int trapCount=0;
+struct TrapInst{ ba::Trap type; float anchor; float clock; bool started; int group; float stood[3]; bool collapsed[3]; bool scarred; float reaperOff; float reaperStep; bool rearPass; };
+TrapInst traps[12]; int trapCount=0;
 ba::Generator gen(1);
-struct Barrel{ float step; float phase; int kind; bool active; bool grazed; }; // kind 0 normal 1 fast 2 heavy
+struct Barrel{ float step; float phase; int kind; bool active; bool grazed; bool rearPass; bool touching; }; // kind 0 normal 1 fast 2 heavy
 Barrel barrels[3]; float barrelTimer=2.0f;
 const char* deathCause="A BOUNCING BARREL";
 float freezeT=0, fallT=0, fallTorchX=0,fallTorchY=0;
-float closeT=0;
+float closeT=0; int seenTraps=0; float hintT=0; const char* hintText="";
+float titleAccum=0, retryAccum=0, deadT=0; bool fallDeath=false;
 
 float stepX(float rel){ return HERO_X - rel*STEP_DX; }      // ahead = up-left into facing
 float stepY(float rel){ return HERO_FEET - rel*STEP_DY; }
 void resetRun(){
   pos=0; runM=0; trapCount=0; gen=ba::Generator(rng.next());
-  for(auto&b:barrels)b.active=false; barrelTimer=2.2f; closeT=0;
+  for(auto&b:barrels)b.active=false; barrelTimer=2.2f; closeT=0; seenTraps=0; hintT=0; titleAccum=0; retryAccum=0;
 }
 void ensureTraps(){
   // drop behind, generate ahead (endless)
   int w=0; for(int i=0;i<trapCount;i++) if(traps[i].anchor-pos>-9) traps[w++]=traps[i]; trapCount=w;
-  while(trapCount<8 && gen.nextAnchor-pos<70){
-    ba::Trap t; int a=gen.next(t);
+  while(trapCount<12 && gen.nextAnchor-pos<28){
+    ba::Trap t; float a=gen.next(t);
     TrapInst ti{}; ti.type=t; ti.anchor=a; ti.clock=0; ti.started=false; ti.scarred=false; ti.reaperOff=0;
-    ti.group=(t==ba::Trap::Crumble)?ba::crumbleGroupSize(gen.rng):1;
+    ti.group=(t==ba::Trap::Crumble)?ba::crumbleGroupSize(gen.rng):1; ti.reaperStep=0; ti.rearPass=false;
     for(int i=0;i<3;i++){ti.stood[i]=0;ti.collapsed[i]=false;}
     traps[trapCount++]=ti;
   }
 }
-void die(const char*cause){ deathCause=cause; screen=Screen::Freeze; freezeT=0;
+void drawPlay(float t);
+void die(const char*cause){ if(screen!=Screen::Play)return; deathCause=cause; fallDeath=false;
+  drawPlay(globalT); invertFb(); memcpy(frozenFb,fb,sizeof(fb)); // exact contact frame, frozen+inverted
+  screen=Screen::Freeze; freezeT=0; deadT=0; retryAccum=0;
   if(runM>bestM){bestM=runM; prefs.begin("bunny",false); prefs.putFloat("best",bestM); prefs.end();} }
-void startFall(){ deathCause="A LETHAL FALL"; screen=Screen::Fall; fallT=0; fallTorchX=HERO_X-30; fallTorchY=HERO_FEET-70;
+void startFall(){ if(screen!=Screen::Play)return; deathCause="A LETHAL FALL"; fallDeath=true; screen=Screen::Fall; fallT=0; deadT=0; retryAccum=0; fallTorchX=HERO_X-30; fallTorchY=HERO_FEET-70;
   if(runM>bestM){bestM=runM; prefs.begin("bunny",false); prefs.putFloat("best",bestM); prefs.end();} }
 
 // ---- drawing pieces ----
@@ -165,7 +170,7 @@ void drawSteps(){
     float rel=i-(pos-floorf(pos)); float x=stepX(rel),y=stepY(rel);
     bool crumble=false,collapsed=false; float crack=0;
     for(int k=0;k<trapCount;k++)if(traps[k].type==ba::Trap::Crumble){
-      int idx=(int)floorf(pos)+i-traps[k].anchor;
+      int idx=(int)floorf(pos)+i-(int)traps[k].anchor;
       if(idx>=0&&idx<traps[k].group){crumble=true;collapsed=traps[k].collapsed[idx];crack=traps[k].stood[idx]/0.9f;}}
     if(collapsed)continue;
     // chunky tread + riser, torchlight: dark under feet, lit ahead
@@ -199,8 +204,8 @@ void drawHero(float t,bool falling=false){
 }
 void drawBarrel(Barrel&b,float t){
   float rel=b.step-pos; float x=stepX(rel);
-  float hopLen=b.kind==1?3:2, peak=b.kind==2?70:88;
-  float ph=fmodf(b.phase,1.0f); float arc=4*ph*(1-ph);
+  float hopLen=b.kind==1?3:2, peak=b.kind==0?88:80;
+  float ph=fmodf(b.phase,1.0f); float arc=powf(sinf(3.14159f*ph),0.8f);
   float y=stepY(rel)-arc*peak;
   // landing shadow + chevron
   float lx=stepX(rel-hopLen*(1-ph)), ly=stepY(rel-hopLen*(1-ph));
@@ -233,8 +238,7 @@ void drawReaper(int x,int y,bool flee,float fade,float t){
 }
 // Trap timing (validated): spear telegraph .60 thrust .12 hold .35; spikes .50/.12/.80;
 // bricks stir .5 + loosen 1.1 proximity; crumble .9 stood; reaper fade/charge/turn/flee.
-float trapCycle(TrapInst&ti){ switch(ti.type){case ba::Trap::Spear:return 3.15f;case ba::Trap::Spikes:return 3.10f;
-  case ba::Trap::Bricks:return 4.0f;case ba::Trap::Reaper:return 5.2f;default:return 99;} }
+float trapCycle(TrapInst&ti){ return ba::trapCycle(ti.type); }
 void drawTrapBehind(TrapInst&ti,float t){ // spear, spikes, reaper, brick debris: BEHIND bunny
   float rel=ti.anchor-pos; float x=stepX(rel),y=stepY(rel);
   if(rel<-3||rel>10)return;
@@ -242,26 +246,25 @@ void drawTrapBehind(TrapInst&ti,float t){ // spear, spikes, reaper, brick debris
     // crack inside step riser, height <= step; hint line; horizontal thrust toward hero (right/down-lane)
     int cx=(int)x-14,cy=(int)y+9;
     line(cx-6,cy,cx+8,cy+2,false);line(cx-4,cy+3,cx+6,cy+1,false);line(cx,cy-3,cx+3,cy+4,false);
-    float c=fmodf(ti.clock,3.15f);
-    if(ti.started&&c<0.60f){ for(int i=0;i<52;i+=6)line(cx+i,cy,cx+i+3,cy); setPx(cx+2,cy-1); } // hint + glint
-    else if(ti.started&&c<1.07f){ float ext=c<0.72?seg(c,0.60,0.72):1.0f; int len=(int)(52*ext);
-      thickLine(cx,cy,cx+len,cy,3); tri(cx+len,cy-4,cx+len,cy+5,cx+len+11,cy); rect(cx+4,cy-3,3,7); }
+    float c=fmodf(ti.clock,3.12f);
+    if(ti.started&&c>=0.8f&&c<1.4f){ for(int i=0;i<52;i+=6)line(cx+i,cy,cx+i+3,cy); setPx(cx+2,cy-1); } // hint + glint
+    else if(ti.started&&c>=1.4f&&c<2.22f){ float ext=c<1.52f?13+19*seg(c,1.4f,1.52f):c<1.87f?32:32*(1-seg(c,1.87f,2.22f));
+      int len=(int)(ext*1.6f); thickLine(cx,cy,cx+len,cy,3); tri(cx+len,cy-4,cx+len,cy+5,cx+len+11,cy); rect(cx+4,cy-3,3,7); }
   } else if(ti.type==ba::Trap::Spikes){
-    float c=fmodf(ti.clock,3.10f); float rise=0;
-    if(ti.started){ if(c>=0.50f&&c<0.62f)rise=seg(c,0.50,0.62); else if(c>=0.62f&&c<1.42f)rise=1; else if(c>=1.42f&&c<1.60f)rise=1-seg(c,1.42,1.60); }
+    float c=fmodf(ti.clock,3.32f); float rise=0;
+    if(ti.started){ if(c>=1.2f&&c<1.32f)rise=seg(c,1.2f,1.32f); else if(c>=1.32f&&c<2.12f)rise=1; else if(c>=2.12f&&c<2.42f)rise=1-seg(c,2.12f,2.42f); }
     for(int row=0;row<2;row++){float rx=stepX(rel+row),ry=stepY(rel+row);int n=row?3:5;
       for(int i=0;i<n;i++){int sx=(int)rx-14+i*7; rect(sx-2,(int)ry+1,5,2,false);
         if(rise>0)tri(sx-3,(int)ry+2,sx+3,(int)ry+2,sx,(int)ry+2-(int)(16*rise));}}
   } else if(ti.type==ba::Trap::Reaper){
-    float c=fmodf(ti.clock,5.2f); float fade=0; bool flee=false; float off=4.2f;
+    float c=fmodf(ti.clock,5.95f); float fade=0; bool flee=false;
     if(ti.started){
-      if(c<0.8f){fade=seg(c,0,0.8f);}
-      else if(c<2.2f){fade=1;off=lerpf(4.2f,1.5f,seg(c,0.8,2.2f));}        // charge toward hero
-      else if(c<2.6f){fade=1;off=1.5f;flee=c>2.4f;}                        // turn
-      else if(c<4.4f){fade=1;flee=true;off=lerpf(1.5f,4.6f,seg(c,2.6,4.4f));} // run away: passable
-      else {fade=1-seg(c,4.4,5.2f);flee=true;off=4.6f;}
+      if(c<0.8f)fade=seg(c,0,0.8f);                                        // fade in
+      else if(c<2.65f)fade=1;                                              // charge+turn
+      else if(c<4.45f){fade=1;flee=true;}                                  // run away: passable
+      else if(c<5.05f){fade=1-seg(c,4.45f,5.05f);flee=true;}               // fade out
     }
-    ti.reaperOff=off;
+    float off=ti.reaperStep-pos; ti.reaperOff=off;
     float rx=stepX(off),ry=stepY(off);
     drawReaper((int)rx,(int)ry-40,flee,fade,t+sinf(t*9)*1.5f);
   } else if(ti.type==ba::Trap::Bricks){
@@ -281,18 +284,22 @@ void drawTrapFront(TrapInst&ti,float t){ // airborne brick: IN FRONT of bunny
       frameRect(bx,by,14,11); for(int yy=1;yy<10;yy+=3)for(int xx=1;xx<13;xx+=3)ditherPx(bx+xx,by+yy,0.3f+0.5f*k);}
     line((int)x-22,(int)y-70,(int)x-8,(int)y-54); line((int)x+8,(int)y-72,(int)x+14,(int)y-56);
     if(c>0.5f){setPx((int)x-4,(int)y-40-(int)(fmodf(t*30,20))); ellipse((int)x,(int)y+3,6+(int)(10*k),2);} // grit+shadow
-  } else if(c<2.05f){ float k=seg(c,1.6f,2.05f); float by=lerpf(y-66,y-14,k*k);
+  } else if(c<2.02f){ float k=seg(c,1.6f,2.02f); float by=lerpf(y-66,y-14,k*k);
     rect((int)x-12,(int)by,24,13); frameRect((int)x-12,(int)by,24,13,false);
-    rect((int)x+14,(int)by-18,13,9); // companion
+    if(c>1.85f)rect((int)x+14,(int)by-18,13,9); // companion, staggered
   }
 }
 void drawHud(){
   char buf[24]; snprintf(buf,sizeof(buf),"%dm",(int)runM); text(buf,6,5,true,2);
   snprintf(buf,sizeof(buf),"BEST %dm",(int)bestM); text(buf,W-textW(buf)-6,5);
   if(closeT>0)textC("CLOSE!",120,28,true,2);
+  if(hintT>0)textC(hintText,120,44,true,1);
 }
 void drawPlay(float t){
   clearFb(); drawWall(pos); drawSteps();
+  { int fl=(int)floorf(pos/17)+1; float frel=fl*17-pos; // floor milestone every 17 steps (~10m)
+    if(frel<9){ int fx=(int)stepX(frel),fy=(int)stepY(frel); frameRect(fx-16,fy-52,32,52);
+      char fb2[16]; snprintf(fb2,sizeof(fb2),"FLOOR %d",fl); textC(fb2,fx,fy-62); } }
   for(int i=0;i<trapCount;i++)drawTrapBehind(traps[i],t);
   drawHero(t,screen==Screen::Fall);
   for(int i=0;i<trapCount;i++)drawTrapFront(traps[i],t);
@@ -343,7 +350,7 @@ void drawIntro(float t){ // ~11.25s cinematic, resolves into title composition
 }
 void drawTablet(){
   // frozen inverted frame already in fb; black tablet slides in top
-  float k=smooth(seg(stateT,0,0.45f)); int ty=(int)lerpf(-86,10,k);
+  float k=smooth(seg(stateT,0,0.36f)); int ty=(int)lerpf(-86,10,k);
   rect(28,ty,184,80,false); frameRect(28,ty,184,80,false); frameRect(31,ty+3,178,74,true);
   textC("YOU DIED",120,ty+10,true,2);
   textC("BY",120,ty+30,true,1); textC(deathCause,120,ty+42,true,1);
@@ -351,75 +358,118 @@ void drawTablet(){
   textC("CIRCLE: RETRY - CENTRE: TITLE",120,ty+68,true,1);
 }
 // ---- update ----
+// Barrel/trap coordination (JS): trap clock held while a barrel is r in (-0.5,4.5),
+// except >=50m spear/bricks may run if barrels are r>3 or r<-0.5.
+bool barrelNear(){ for(auto&b:barrels)if(b.active){float r=b.step-pos; if(r>-0.5f&&r<4.5f)return true;} return false; }
+bool barrelClearForCombo(){ for(auto&b:barrels)if(b.active){float r=b.step-pos; if(!(r>3||r<-0.5f))return false;} return true; }
+bool barrelSpawnBlocked(){
+  for(int i=0;i<trapCount;i++){TrapInst&ti=traps[i]; float rel=ti.anchor-pos;
+    if(ti.type==ba::Trap::Reaper&&ti.started&&rel>-2&&rel<8)return true;
+    if(ti.type==ba::Trap::Crumble&&rel>-1&&rel<6)return true;
+    if((ti.type==ba::Trap::Spear||ti.type==ba::Trap::Spikes||ti.type==ba::Trap::Bricks)&&ti.started){
+      float lim=runM>=50?3.0f:5.5f; if(rel>-1&&rel<lim)return true;}}
+  return false;
+}
+void firstHint(ba::Trap t){
+  int bit=1<<(int)t; if(seenTraps&bit)return; seenTraps|=bit; hintT=2.0f;
+  hintText=t==ba::Trap::Spear?"SPEAR! STOP, THEN CROSS":t==ba::Trap::Spikes?"SPIKES! WAIT FOR DOWN":
+    t==ba::Trap::Bricks?"LOOSE BRICKS ABOVE!":t==ba::Trap::Crumble?"CRUMBLING! KEEP MOVING":"THE REAPER! LET HIM TURN";
+}
 void updateTraps(float dt){
   ensureTraps();
-  for(int i=0;i<trapCount;i++){TrapInst&ti=traps[i]; float rel=ti.anchor-pos;
+  for(int i=0;i<trapCount&&screen==Screen::Play;i++){TrapInst&ti=traps[i]; float rel=ti.anchor-pos;
     if(ti.type==ba::Trap::Crumble){
+      if(rel<7&&rel>-1)firstHint(ti.type);
       for(int g=0;g<ti.group;g++){ float r=ti.anchor+g-pos;
-        if(!ti.collapsed[g]&&fabsf(r)<0.55f){ti.stood[g]+=dt; if(ti.stood[g]>=0.9f){ti.collapsed[g]=true; if(fabsf(r)<0.55f)startFall();}} }
+        if(!ti.collapsed[g]&&fabsf(r)<0.55f){ti.stood[g]+=dt; // cumulative 0.90s stood
+          if(ti.stood[g]>=0.9f){ti.collapsed[g]=true; if(fabsf(r)<0.6f)startFall();}} }
       continue;
     }
-    // clocks start only when telegraph visible & close; bricks proximity-triggered (~5 steps)
-    float trigger = ti.type==ba::Trap::Bricks?5.0f:7.0f;
-    if(!ti.started&&rel<trigger&&rel>-1){ti.started=true;ti.clock=0;}
+    // clocks start only when telegraph visible (JS activation radii), cycle begins non-lethal
+    float trigger=ba::activationRadius(ti.type);
+    if(!ti.started&&rel<trigger&&rel>-1){ti.started=true;ti.clock=0;ti.rearPass=false;
+      if(ti.type==ba::Trap::Reaper)ti.reaperStep=pos+4.2f; firstHint(ti.type);}
     if(!ti.started)continue;
-    if(ti.type==ba::Trap::Bricks&&rel>6&&ti.clock<1.6f){ti.clock=max(0.0f,ti.clock-dt*1.5f);if(ti.clock==0)ti.started=false;continue;}
+    if(ti.type==ba::Trap::Bricks){
+      if(ti.scarred)continue; // never revives in same place; scar/rubble persist
+      if(ti.clock<1.6f&&rel>6.4f){ti.clock-=dt*1.6f; if(ti.clock<=0){ti.clock=0;ti.started=false;} continue;} // retreat rewinds
+      if(ti.clock<1.6f&&rel>5.4f)continue; // proximity pause
+    } else if(rel>trigger+1.5f){ ti.started=false; ti.clock=0; continue; } // left view: reset non-lethal
+    bool hold=barrelNear()&&!(runM>=50&&(ti.type==ba::Trap::Spear||ti.type==ba::Trap::Bricks)&&barrelClearForCombo());
+    if(hold&&ti.type!=ba::Trap::Bricks)continue; // fair waiting position always exists
     ti.clock+=dt;
     float c=fmodf(ti.clock,trapCycle(ti));
-    if(ti.type==ba::Trap::Spear&&c>=0.60f&&c<1.07f){
-      // thrust reaches hero front when he climbs into zone; rear contact safe
+    if(ti.type==ba::Trap::Spear&&c>=1.4f&&c<1.87f){ // thrust+hold lethal
       if(rel>0.4f&&rel<1.9f&&ba::frontContact(rel-1.0f))die("A PIERCING SPEAR");
-    } else if(ti.type==ba::Trap::Spikes&&c>=0.62f&&c<1.42f){
-      if((rel>-0.4f&&rel<0.5f)||(rel>0.6f&&rel<1.5f))die("THE SPIKES");
+    } else if(ti.type==ba::Trap::Spikes){
+      float rise=c>=1.2f&&c<1.32f?seg(c,1.2f,1.32f):c>=1.32f&&c<2.12f?1:c>=2.12f&&c<2.42f?1-seg(c,2.12f,2.42f):0;
+      if(rise>0.35f&&((rel>-0.4f&&rel<0.5f)||(rel>0.6f&&rel<1.5f)))die("THE SPIKES");
     } else if(ti.type==ba::Trap::Bricks){
-      if(ti.clock>=2.05f&&!ti.scarred){ti.scarred=true;
-        if(fabsf(rel)<0.75f)die("A LOOSE BRICK");}
-    } else if(ti.type==ba::Trap::Reaper&&c>=0.8f&&c<2.4f){
-      float fade=c<0.8f?0:1; (void)fade;
-      if(ti.reaperOff<1.75f&&rel>0)die("THE GRIM REAPER"); // head-on charge only; fleeing pass safe
+      if(ti.clock>=2.02f&&!ti.scarred){ti.scarred=true;
+        if(fabsf(rel)<0.75f&&ba::frontContact(rel))die("A LOOSE BRICK");}
+    } else if(ti.type==ba::Trap::Reaper){
+      // absolute step: charge 1.8 steps/s toward lane, turn, run away 1.72/s (passable even solid)
+      if(c>=0.8f&&c<2.3f)ti.reaperStep-=1.8f*dt;
+      else if(c>=2.65f&&c<4.45f)ti.reaperStep+=1.72f*dt;
+      float rr=ti.reaperStep-pos;
+      if(fabsf(rr)>1.1f)ti.rearPass=false;
+      bool solid=c>0.44f&&c<5.05f; // fade >55%
+      if(c>=0.8f&&c<2.3f&&solid&&fabsf(rr)<0.55f){
+        if(!ba::frontContact(rr))ti.rearPass=true;      // rear-first: bump/pass, sticks
+        else if(!ti.rearPass)die("THE GRIM REAPER");    // head-on charge only
+      }
     }
-    if(ti.clock>trapCycle(ti)&&ti.type!=ba::Trap::Bricks){ti.clock=fmodf(ti.clock,trapCycle(ti));}
+    if(ti.type!=ba::Trap::Bricks&&ti.clock>=trapCycle(ti))ti.clock=fmodf(ti.clock,trapCycle(ti));
   }
 }
+void spawnBarrel(float step,int kind){ for(auto&b:barrels)if(!b.active){
+  b.active=true;b.step=step;b.phase=0;b.kind=kind;b.grazed=false;b.rearPass=false;b.touching=false;return;} }
 void updateBarrels(float dt){
-  float m=runM;
-  barrelTimer-=dt;
-  bool trapEngaged=false;
-  for(int i=0;i<trapCount;i++){float rel=traps[i].anchor-pos;
-    if(traps[i].started&&rel>-1&&rel<5&&(traps[i].type==ba::Trap::Reaper||traps[i].type==ba::Trap::Crumble))trapEngaged=true;}
-  if(barrelTimer<=0&&!trapEngaged){
-    for(auto&b:barrels)if(!b.active){
-      b.active=true;b.step=pos+9;b.phase=0;b.grazed=false;
-      float r=rng.f(); b.kind=(m>30&&r<0.22f)?1:(m>18&&r<0.42f)?2:0;
-      if(m>30&&rng.f()<0.25f){ // staggered double
-        for(auto&b2:barrels)if(!b2.active&&&b2!=&b){b2.active=true;b2.step=pos+11.5f;b2.phase=0.5f;b2.kind=0;b2.grazed=false;break;}}
-      break;}
-    barrelTimer=ba::barrelInterval(m)+rng.f()*0.9f;
+  float m=runM; barrelTimer-=dt;
+  if(barrelTimer<=0){
+    int active=0; bool farBarrel=false;
+    for(auto&b:barrels)if(b.active){active++; if(b.step-pos>4.8f)farBarrel=true;}
+    if(active<3&&!farBarrel&&!barrelSpawnBlocked()){
+      spawnBarrel(pos+7.6f,ba::barrelKind(m,rng.f()));
+      if(m>30&&active<2&&rng.f()<0.30f)spawnBarrel(pos+11.2f,0); // staggered double, never over engaged trap
+      barrelTimer=ba::barrelInterval(m)+rng.f()*0.9f;
+    } else barrelTimer=0.4f; // JS retry
   }
   for(auto&b:barrels){ if(!b.active)continue;
-    float speed=ba::barrelSpeed(m)*(b.kind==1?1.38f:b.kind==2?0.85f:1.0f);
+    float speed=ba::barrelSpeed(m)*ba::barrelKindSpeed(b.kind);
     float hopLen=b.kind==1?3:2;
     b.step-=speed*dt; b.phase+=speed*dt/hopLen;
-    float rel=b.step-pos; float ph=fmodf(b.phase,1.0f); float arc=4*ph*(1-ph);
-    float peak=b.kind==2?70:88;
-    float bottomY=stepY(rel)-arc*peak; float headTop=HERO_FEET-52, earTop=HERO_FEET-64;
-    if(rel>-0.55f&&rel<0.55f){
-      if(bottomY<earTop){ if(!b.grazed){b.grazed=true;closeT=0.9f;} }       // sails over ears: CLOSE
-      else if(bottomY<headTop){ if(!b.grazed){b.grazed=true;closeT=0.9f;} } // ear graze safe
-      else if(ba::frontContact(rel)) die("A BOUNCING BARREL");              // rear contact passes
+    float rel=b.step-pos;
+    if(rel<-3.2f||rel>9.5f){b.active=false;continue;}
+    float ph=fmodf(b.phase,1.0f); float arc=powf(sinf(3.14159f*ph),0.8f);
+    float peak=b.kind==0?88:80;
+    float bottomY=stepY(rel)-arc*peak;
+    float headTop=HERO_FEET-43, earTop=HERO_FEET-63; // JS body/ear boxes (ears excluded from body)
+    bool overlap=fabsf(rel)<0.55f&&bottomY>earTop-6;
+    if(fabsf(rel)>1.1f&&!overlap)b.rearPass=false; // classification sticks until separation
+    if(overlap){
+      if(bottomY<headTop){ if(!b.grazed){b.grazed=true;closeT=0.9f;} } // ear graze / sails over: CLOSE, safe
+      else if(!ba::frontContact(rel))b.rearPass=true;                   // rear/coat contact passes
+      else if(!b.rearPass)die("A BOUNCING BARREL");
     }
-    if(rel<-4)b.active=false;
+    b.touching=overlap;
+    if(screen!=Screen::Play)return;
   }
 }
 void updatePlay(float dt){
   float d=crankDeltaSteps();
-  // speed-proportional, capped; reverse descends
-  d=clampf(d,-2.2f*dt*8,2.2f*dt*8);
-  pos+=d; if(pos<0)pos=0;
-  runM=max(runM,ba::heightM(pos));
-  if(closeT>0)closeT-=dt;
-  updateTraps(dt);
-  if(screen==Screen::Play)updateBarrels(dt);
+  d=clampf(d,-0.35f,0.35f); // JS applyCircle clamp per event; reverse descends
+  // swept substeps: max 0.02 steps relative travel, no tunnelling at max crank speed
+  float travel=fabsf(d)+ba::barrelSpeed(runM)*1.38f*dt;
+  int n=(int)ceilf(travel/0.02f); if(n<1)n=1; if(n>900)n=900;
+  float hFrom=pos;
+  for(int i=1;i<=n&&screen==Screen::Play;i++){
+    pos=hFrom+d*i/n; if(pos<0)pos=0;
+    runM=max(runM,ba::heightM(pos));
+    updateBarrels(dt/n);
+  }
+  if(closeT>0)closeT-=dt; if(hintT>0)hintT-=dt;
+  if(screen==Screen::Play)updateTraps(dt);
 }
 } // namespace
 void setup(){
@@ -439,44 +489,50 @@ void setup(){
   Serial.println("Bunny's Ascent ready");
 }
 void loop(){
-  static uint32_t last=millis(); static uint32_t lastFrame=0;
-  uint32_t now=millis(); if(now-lastFrame<33)return; // 30fps firmware loop
-  float dt=min(0.05f,(now-last)/1000.0f); last=now; lastFrame=now;
-  globalT+=dt; stateT+=dt;
-  bool centre=centreEdge();
-  float crank=0;
-  switch(screen){
-    case Screen::Intro:
-      crank=crankDeltaSteps();
-      if(centre||fabsf(crank)>0.02f||stateT>=11.25f){screen=Screen::Title;stateT=0;}
-      else drawIntro(stateT);
-      break;
-    case Screen::Title:
-      crank=crankDeltaSteps();
-      if(centre){screen=Screen::Intro;stateT=0;}            // centre replays cinematic
-      else if(crank>0.03f){resetRun();screen=Screen::Play;stateT=0;}
-      else drawTitle(globalT);
-      break;
-    case Screen::Play:
-      updatePlay(dt);
-      if(screen==Screen::Play)drawPlay(globalT);
-      break;
-    case Screen::Freeze: // exact contact frame, inverted white, held
-      if(freezeT==0){drawPlay(globalT);invertFb();memcpy(frozenFb,fb,sizeof(fb));}
-      freezeT+=dt; if(freezeT>0.8f){screen=Screen::Tablet;stateT=0;}
-      break;
-    case Screen::Fall: {
-      fallT+=dt; drawPlay(globalT);
-      // detached torch tumbles away
-      fallTorchX-=dt*30; fallTorchY+=dt*40; drawFlame((int)fallTorchX,(int)fallTorchY,globalT);
-      if(fallT>0.9f){invertFb();memcpy(frozenFb,fb,sizeof(fb));screen=Screen::Tablet;stateT=0;}
-      break; }
-    case Screen::Tablet:
-      memcpy(fb,frozenFb,sizeof(fb)); drawTablet();
-      crank=crankDeltaSteps();
-      if(centre){screen=Screen::Title;stateT=0;}            // centre -> title
-      else if(fabsf(crank)>0.05f){resetRun();screen=Screen::Play;stateT=0;} // circle -> retry
-      break;
+  static uint32_t last=millis(); static float acc=0;
+  uint32_t now=millis(); float frameDt=min(0.1f,(now-last)/1000.0f); last=now;
+  acc+=frameDt; bool drew=false;
+  while(acc>=1.0f/30.0f){ // fixed 30fps logic step, render-rate independent
+    acc-=1.0f/30.0f; float dt=1.0f/30.0f;
+    globalT+=dt; stateT+=dt; drew=true;
+    bool centre=centreEdge(); float crank=0;
+    switch(screen){
+      case Screen::Intro:
+        crank=crankDeltaSteps();
+        if(centre||stickDeflected()||stateT>=11.55f){screen=Screen::Title;stateT=0;titleAccum=0;angleValid=false;}
+        else if(stateT<11.25f)drawIntro(stateT);
+        else drawTitle(globalT); // held settle 11.25-11.55, shared-clock handoff
+        break;
+      case Screen::Title:
+        crank=crankDeltaSteps(); titleAccum+=crank;
+        if(centre){screen=Screen::Intro;stateT=0;angleValid=false;} // centre replays cinematic
+        else if(titleAccum>0.3f){resetRun();screen=Screen::Play;stateT=0;}
+        else drawTitle(globalT);
+        break;
+      case Screen::Play:
+        updatePlay(dt);
+        if(screen==Screen::Play)drawPlay(globalT);
+        break;
+      case Screen::Freeze: // frozen inverted frame already captured at contact
+        memcpy(fb,frozenFb,sizeof(fb));
+        freezeT+=dt; deadT+=dt; crankDeltaSteps(); // input ignored, angle kept fresh
+        if(freezeT>0.8f){screen=Screen::Tablet;stateT=0;}
+        break;
+      case Screen::Fall:
+        fallT+=dt; deadT+=dt; drawPlay(globalT);
+        fallTorchX-=dt*30; fallTorchY+=dt*40; drawFlame((int)fallTorchX,(int)fallTorchY,globalT);
+        if(fallT>=0.88f){invertFb();memcpy(frozenFb,fb,sizeof(fb));screen=Screen::Tablet;stateT=0;freezeT=0;}
+        break;
+      case Screen::Tablet: {
+        memcpy(fb,frozenFb,sizeof(fb)); drawTablet();
+        crank=crankDeltaSteps(); deadT+=dt;
+        float hold=fallDeath?0.34f:0.8f; // JS tablet hold (fall 340ms)
+        if(stateT>hold||deadT>0.5f){
+          if(centre){screen=Screen::Title;stateT=0;titleAccum=0;angleValid=false;}
+          else {retryAccum+=fabsf(crank); if(retryAccum>1.1f&&deadT>0.5f){resetRun();screen=Screen::Play;stateT=0;}}
+        }
+        break; }
+    }
   }
-  present();
+  if(drew)present();
 }
