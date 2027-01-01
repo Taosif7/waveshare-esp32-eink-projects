@@ -6,8 +6,15 @@ ESP32-C3 Super Mini + GMT130 240×240 ST7789 TFT, drawn 1-bit into a
 7,200-byte framebuffer. Firmware port of the validated JS Space version,
 which remains untouched as the reference. Wiring, display init (SPI mode 3,
 40 MHz, rotation 2) and build layout follow Root Bear in this repo.
-Present is dirty-row only: a full RGB565 frame is 115,200 bytes (~23 ms at
-40 MHz), so unchanged rows are skipped.
+Present matches Root Bear exactly: one full-frame `setAddrWindow(0,0,240,240)`
+per frame (115,200 bytes, ~23 ms at 40 MHz). An earlier dirty-row
+multi-window present was removed after on-hardware glitching.
+
+## Display test pattern
+
+Hold **BOOT** while powering on / resetting: border, diagonals, circle,
+full A–Z / 0–9 font sample and dither bars. Release BOOT to start the game.
+Use it to verify rotation, inversion, font and panel edges before play.
 
 ## Controls
 

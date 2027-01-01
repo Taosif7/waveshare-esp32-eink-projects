@@ -19,7 +19,7 @@ constexpr int JOY_X=0,JOY_Y=1,JOY_SW=3,BOOT_GPIO=9;
 constexpr int W=240,H=240;
 constexpr float STEP_DX=17.0f,STEP_DY=12.3f,HERO_X=112.0f,HERO_FEET=176.0f;
 SPIClass spi(FSPI); Adafruit_ST7789 tft(&spi,-1,TFT_DC,TFT_RST); Preferences prefs;
-uint8_t fb[W*H/8]; uint8_t prevFb[W*H/8]; uint8_t frozenFb[W*H/8]; uint16_t scan[W]; bool firstPresent=true;
+uint8_t fb[W*H/8]; uint8_t frozenFb[W*H/8]; uint16_t scan[W];
 
 void setPx(int x,int y,bool w=true){ if((unsigned)x>=W||(unsigned)y>=H)return; uint32_t i=y*W+x; if(w)fb[i>>3]|=0x80>>(i&7); else fb[i>>3]&=~(0x80>>(i&7)); }
 bool getPx(int x,int y){ if((unsigned)x>=W||(unsigned)y>=H)return false; uint32_t i=y*W+x; return fb[i>>3]&(0x80>>(i&7)); }
@@ -55,27 +55,21 @@ void drawBitmapScaled(const ba_art::Bitmap&b,int x,int y,float s){
   for(int ly=0;ly<dh;ly++)for(int lx=0;lx<dw;lx++){int sx=(int)(lx/s),sy=(int)(ly/s);
     if(b.mask&&!bitAt(b.mask,b.stride,sx,sy))continue; setPx(x+lx,y+ly,bitAt(b.bits,b.stride,sx,sy));}}
 // 5x7 font (Root Bear conventions)
-const uint8_t FONT[][5]={{0,0,0,0,0},{0x3E,0x51,0x49,0x45,0x3E},{0,0x42,0x7F,0x40,0},{0x42,0x61,0x51,0x49,0x46},{0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},{0x3C,0x4A,0x49,0x49,0x30},{1,0x71,9,5,3},{0x36,0x49,0x49,0x49,0x36},{6,0x49,0x49,0x29,0x1E},{0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},{0x7F,0x41,0x41,0x22,0x1C},{0x7F,0x49,0x49,0x49,0x41},{0x7F,9,9,9,1},{0x3E,0x41,0x49,0x49,0x7A},{0x7F,8,8,8,0x7F},{0,0x41,0x7F,0x41,0},{0x20,0x40,0x41,0x3F,1},{0x7F,8,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},{0x7F,2,0x0C,2,0x7F},{0x7F,4,8,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},{0x7F,9,9,9,6},{0x3E,0x41,0x51,0x21,0x5E},{0x7F,9,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},{1,1,0x7F,1,1},{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,8,0x14,0x63},{7,8,0x70,8,7},{0x61,0x51,0x49,0x45,0x43},{0,0,0x5F,0,0},{0,0x60,0x60,0,0},{8,8,8,8,8},{0,0x36,0x36,0,0},{2,1,0x51,9,6},{0x20,0x10,8,4,2}};
+const uint8_t FONT[][5]={{0,0,0,0,0},{0x3E,0x51,0x49,0x45,0x3E},{0,0x42,0x7F,0x40,0},{0x42,0x61,0x51,0x49,0x46},{0x21,0x41,0x45,0x4B,0x31},{0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},{0x3C,0x4A,0x49,0x49,0x30},{1,0x71,9,5,3},{0x36,0x49,0x49,0x49,0x36},{6,0x49,0x49,0x29,0x1E},{0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},{0x7F,0x41,0x41,0x22,0x1C},{0x7F,0x49,0x49,0x49,0x41},{0x7F,9,9,9,1},{0x3E,0x41,0x49,0x49,0x7A},{0x7F,8,8,8,0x7F},{0,0x41,0x7F,0x41,0},{0x20,0x40,0x41,0x3F,1},{0x7F,8,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},{0x7F,2,0x0C,2,0x7F},{0x7F,4,8,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},{0x7F,9,9,9,6},{0x3E,0x41,0x51,0x21,0x5E},{0x7F,9,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},{1,1,0x7F,1,1},{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,8,0x14,0x63},{7,8,0x70,8,7},{0x61,0x51,0x49,0x45,0x43},{0,0,0x5F,0,0},{0,0x60,0x60,0,0},{8,8,8,8,8},{0,0x36,0x36,0,0},{2,1,0x51,9,6},{0x20,0x10,8,4,2},{0,5,3,0,0}};
 int fontIdx(char c){ if(c>='a'&&c<='z')c-=32; if(c==' ')return 0; if(c>='0'&&c<='9')return 1+c-'0'; if(c>='A'&&c<='Z')return 11+c-'A';
-  switch(c){case '!':return 37;case '.':return 38;case '-':return 39;case ':':return 40;case '?':return 41;case '/':return 42;default:return 0;} }
+  switch(c){case '!':return 37;case '.':return 38;case '-':return 39;case ':':return 40;case '?':return 41;case '/':return 42;case '\'':return 43;default:return 0;} }
 void text(const char*s,int x,int y,bool w=true,int scale=1){int cx=x;for(;*s;s++){auto g=FONT[fontIdx(*s)];
   for(int col=0;col<5;col++)for(int row=0;row<7;row++)if(g[col]&(1<<row))rect(cx+col*scale,y+row*scale,scale,scale,w); cx+=6*scale;}}
 int textW(const char*s,int scale=1){return (int)strlen(s)*6*scale;}
 void textC(const char*s,int cx,int y,bool w=true,int scale=1){text(s,cx-textW(s,scale)/2,y,w,scale);}
 
-void present(){ // dirty-row present: full frame is 115200B (~23ms @40MHz); static scenes send almost nothing
+void present(){ // rootbear-exact: one full-frame window per present (dirty-row multi-window removed)
   tft.startWrite();
-  int y=0;
-  while(y<H){
-    bool dirty=firstPresent||memcmp(fb+y*30,prevFb+y*30,30)!=0;
-    if(!dirty){y++;continue;}
-    int y0=y; while(y<H&&(firstPresent||memcmp(fb+y*30,prevFb+y*30,30)!=0))y++;
-    tft.setAddrWindow(0,y0,W,y-y0);
-    for(int row=y0;row<y;row++){const uint8_t*r=fb+row*30;
-      for(int x=0;x<W;x++)scan[x]=(r[x>>3]&(0x80>>(x&7)))?ST77XX_WHITE:ST77XX_BLACK;
-      tft.writePixels(scan,W);}
-  }
-  tft.endWrite(); memcpy(prevFb,fb,sizeof(fb)); firstPresent=false;
+  tft.setAddrWindow(0,0,W,H);
+  for(int y=0;y<H;y++){const uint8_t*r=fb+y*(W/8);
+    for(int x=0;x<W;x++)scan[x]=(r[x>>3]&(0x80>>(x&7)))?ST77XX_WHITE:ST77XX_BLACK;
+    tft.writePixels(scan,W);}
+  tft.endWrite();
 }
 // ---- input ----
 int joyCx=2048,joyCy=2048; bool stickReady=false,clickReady=false;
@@ -140,31 +134,37 @@ void startFall(){ if(screen!=Screen::Play)return; deathCause="A LETHAL FALL"; fa
 
 // ---- drawing pieces ----
 void drawWall(float scroll){
-  for(int y=0;y<H;y+=2)for(int x=0;x<W;x+=2){
-    float tone=0.10f+0.10f*expf(-((x-90)*(x-90)+(y-110)*(y-110))/9000.0f);
+  // dark masonry: per-pixel Bayer at low tone, torch falloff, sparse seams
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+    float dx=x-95,dy=y-115;
+    float tone=0.05f*expf(-(dx*dx+dy*dy)/11000.0f);
     int bx=(int)(x+scroll*17), by=(int)(y+scroll*12.3f);
-    if((by%18)==0||((bx+((by/18)%2)*14)%28)==0) tone+=0.05f;
-    ditherPx(x,y,tone); ditherPx(x+1,y,tone*0.7f);
+    if((by%18)==0||((bx+((by/18)%2)*14)%28)==0) tone+=0.025f;
+    ditherPx(x,y,tone);
   }
-  // pillars + arch doorway, parallax 0.82 diagonal
+  // pillars + arch doorway, parallax 0.82 diagonal; dark fill, lit edges
   for(int k=-1;k<3;k++){
     int px=(int)fmodf(k*110+scroll*14.0f,330)-60;
-    for(int y=0;y<H;y++)for(int x=0;x<10;x++)ditherPx(px+x,y,0.22f);
-    rect(px-2,26,14,5); rect(px-2,205,14,5);
+    for(int y=0;y<H;y++)for(int x=0;x<10;x++)ditherPx(px+x,y,0.045f);
+    line(px+9,0,px+9,H-1);
+    rect(px-2,26,14,4,false); frameRect(px-2,26,14,4);
+    rect(px-2,205,14,4,false); frameRect(px-2,205,14,4);
   }
   int ax=(int)fmodf(150+scroll*14.0f,330)-60;
-  for(int a=0;a<=180;a+=3){float t=a*0.0174533f;int x=ax+lroundf(cosf(t)*26),y=120-lroundf(sinf(t)*44);setPx(x,y);setPx(x,y+1);}
+  for(int a=0;a<=180;a+=2){float t=a*0.0174533f;int x=ax+lroundf(cosf(t)*26),y=120-lroundf(sinf(t)*44);setPx(x,y);setPx(x,y+1);}
   line(ax-26,120,ax-26,210); line(ax+26,120,ax+26,210);
+  line(ax-22,124,ax-22,210); line(ax+22,124,ax+22,210);
 }
 void drawSteps(){
   // posts/rail behind stairs first
   for(int i=8;i>=-7;i--){
     float rel=i-(pos-floorf(pos)); int base=(int)floorf(pos)+i; (void)base;
     float x=stepX(rel),y=stepY(rel);
-    int postX=(int)(x+15), postTop=(int)(y-34);
-    rect(postX,postTop,3,(int)y-postTop); disc(postX+1,postTop-2,3);
+    int postX=(int)(x+14), postTop=(int)(y-27);
+    rect(postX,postTop,3,(int)y-postTop,false); line(postX,postTop,postX,(int)y-1);
+    circle(postX+1,postTop-2,2);
     float x2=stepX(rel+1),y2=stepY(rel+1);
-    thickLine(postX,postTop+4,(int)(x2+15),(int)(y2-30),2);
+    line(postX,postTop+4,(int)(x2+14),(int)(y2-23));
   }
   for(int i=8;i>=-7;i--){
     float rel=i-(pos-floorf(pos)); float x=stepX(rel),y=stepY(rel);
@@ -174,11 +174,12 @@ void drawSteps(){
       if(idx>=0&&idx<traps[k].group){crumble=true;collapsed=traps[k].collapsed[idx];crack=traps[k].stood[idx]/0.9f;}}
     if(collapsed)continue;
     // chunky tread + riser, torchlight: dark under feet, lit ahead
-    float tone=clampf(0.55f+rel*0.06f,0.35f,0.95f);
-    for(int yy=0;yy<6;yy++)for(int xx=-18;xx<18;xx++)ditherPx((int)x+xx,(int)y+yy,tone);
-    for(int yy=6;yy<17;yy++)for(int xx=-18;xx<18;xx++)ditherPx((int)x+xx,(int)y+yy,0.28f);
-    line((int)x-18,(int)y,(int)x+17,(int)y);
-    for(int b=-12;b<18;b+=10)rect((int)x+b,(int)y+6,2,10); // balusters
+    float tone=clampf(0.09f+rel*0.016f,0.06f,0.22f); // dark tread, lit ahead
+    for(int yy=2;yy<6;yy++)for(int xx=-18;xx<18;xx++)ditherPx((int)x+xx,(int)y+yy,tone);
+    for(int yy=6;yy<17;yy++)for(int xx=-18;xx<18;xx++)ditherPx((int)x+xx,(int)y+yy,0.045f);
+    line((int)x-18,(int)y,(int)x+17,(int)y); line((int)x-18,(int)y+1,(int)x+17,(int)y+1);
+    line((int)x-18,(int)y,(int)x-18,(int)y+16); line((int)x+17,(int)y,(int)x+17,(int)y+16);
+    for(int b=-10;b<16;b+=12)rect((int)x+b,(int)y+6,1,9); // balusters
     if(crumble){ // cracks merged into tread
       line((int)x-12,(int)y+2,(int)x-2,(int)y+5); line((int)x-2,(int)y+5,(int)x+8,(int)y+2);
       line((int)x+2,(int)y+4,(int)x+12,(int)y+8);
@@ -198,8 +199,8 @@ void drawHero(float t,bool falling=false){
   if(falling){hy+=(int)(fallT*fallT*160); hx-=(int)(fallT*18);}
   // cape ripple behind
   for(int i=0;i<5;i++){int yy=hy+30+i*6;int xx=hx+34+(int)(sinf(t*7+i)*3);line(xx,yy,xx+12,yy+5);}
-  drawBitmap(*ba_art::heroFrames[frame],hx,hy);
-  drawFlame(hx+8,hy+26,t); // torch in forward paw
+  drawBitmap(*ba_art::heroFrames[frame],hx,hy); // sprite carries its torch/flame
+  if(((int)(t*9))%3==0)setPx(hx+6,hy+8); // ember spark
   if(!falling){for(int x=-16;x<18;x++)if((x&3)!=0)setPx((int)HERO_X+x,(int)HERO_FEET+2);} // contact shadow
 }
 void drawBarrel(Barrel&b,float t){
@@ -290,16 +291,19 @@ void drawTrapFront(TrapInst&ti,float t){ // airborne brick: IN FRONT of bunny
   }
 }
 void drawHud(){
-  char buf[24]; snprintf(buf,sizeof(buf),"%dm",(int)runM); text(buf,6,5,true,2);
-  snprintf(buf,sizeof(buf),"BEST %dm",(int)bestM); text(buf,W-textW(buf)-6,5);
+  char buf[24]; snprintf(buf,sizeof(buf),"%dm",(int)runM);
+  rect(3,3,textW(buf,2)+6,18,false); text(buf,6,5,true,2);
+  snprintf(buf,sizeof(buf),"BEST %dm",(int)bestM);
+  rect(W-textW(buf)-9,3,textW(buf)+6,12,false); text(buf,W-textW(buf)-6,5);
   if(closeT>0)textC("CLOSE!",120,28,true,2);
   if(hintT>0)textC(hintText,120,44,true,1);
 }
 void drawPlay(float t){
   clearFb(); drawWall(pos); drawSteps();
   { int fl=(int)floorf(pos/17)+1; float frel=fl*17-pos; // floor milestone every 17 steps (~10m)
-    if(frel<9){ int fx=(int)stepX(frel),fy=(int)stepY(frel); frameRect(fx-16,fy-52,32,52);
-      char fb2[16]; snprintf(fb2,sizeof(fb2),"FLOOR %d",fl); textC(fb2,fx,fy-62); } }
+    if(frel<9){ int fx=(int)stepX(frel),fy=(int)stepY(frel);
+      rect(fx-24,fy-58,48,14,false); frameRect(fx-24,fy-58,48,14);
+      char fb2[16]; snprintf(fb2,sizeof(fb2),"FLOOR %d",fl); textC(fb2,fx,fy-55); } }
   for(int i=0;i<trapCount;i++)drawTrapBehind(traps[i],t);
   drawHero(t,screen==Screen::Fall);
   for(int i=0;i<trapCount;i++)drawTrapFront(traps[i],t);
@@ -311,8 +315,9 @@ void drawTitle(float t){
   clearFb(); drawBitmap(ba_art::title,0,0); // moonless splash
   // idle life: twinkles, halo shimmer, cape/torch flicker
   for(int i=0;i<6;i++){int x=30+i*36,y=24+(i*29)%70; if(((int)(t*2)+i)%3) {setPx(x,y);setPx(x-2,y);setPx(x+2,y);setPx(x,y-2);setPx(x,y+2);}}
-  drawTinyTorch(54,158,t);
-  if(fmodf(t,1.2f)<0.85f)textC("Circle to start",120,224,true,1);
+  drawTinyTorch(64,164,t);
+  if(fmodf(t,1.2f)<0.85f){rect(120-textW("Circle to start")/2-4,221,textW("Circle to start")+8,12,false);
+    textC("Circle to start",120,224,true,1);}
   if(bestM>0){char b[20];snprintf(b,sizeof(b),"BEST %dm",(int)bestM);text(b,6,5);}
 }
 void drawIntro(float t){ // ~11.25s cinematic, resolves into title composition
@@ -321,7 +326,7 @@ void drawIntro(float t){ // ~11.25s cinematic, resolves into title composition
     float k=smooth(seg(t,0.6f,2.9f));
     for(int i=0;i<40;i++){int x=(i*47)%W,y=(i*31)%150; if((i+(int)(t*2))%3)setPx(x,y);}
     int cx=(int)lerpf(84,104,k),cy=(int)lerpf(72,96,k),r=(int)lerpf(42,5,k);
-    disc(cx,cy,r); for(int i=0;i<5;i++)disc(cx-12+i*7,cy-8+(i%3)*9,max(1,r/7),false);
+    disc(cx,cy,r); if(r>14){disc(cx-r/3,cy-r/4,r/7,false);disc(cx+r/4,cy+r/6,r/9,false);disc(cx+r/6,cy-r/3,r/11,false);}
     if(t>0.8f&&t<2.7f)textC("The moon went dark.",120,196,true,1);
   } else if(t<4.2f){ // ember falls, tracked down
     float k=seg(t,2.9f,4.2f); int ex=104,ey=(int)lerpf(96,168,k*k);
@@ -331,20 +336,23 @@ void drawIntro(float t){ // ~11.25s cinematic, resolves into title composition
     line(10,196,150,188);
     drawBitmapScaled(*ba_art::heroFrames[0],28,86,1.7f);
     float k=seg(t,5.6f,6.35f);
-    if(k>0){int r=(int)(k*46);circle(104,168,r);circle(104,168,r/2);}
+    if(k>0&&k<1){int r=(int)(k*30);circle(104,168,r);}
     if(t>=6.35f)drawTinyTorch(96,168,t);
     else disc(104,168,3);
   } else if(t<9.0f){ // tilt up tower, dark beacon, reaper passes
-    for(int i=0;i<9;i++){int y=220-i*24;rect(150-i*3,y,54,20);frameRect(150-i*3,y,54,20,false);}
+    for(int i=0;i<9;i++){int y=220-i*24,x0=150-i*3;
+      for(int yy=0;yy<20;yy++)for(int xx=0;xx<54;xx++)ditherPx(x0+xx,y+yy,0.07f);
+      frameRect(x0,y,54,20); if(i%2)frameRect(x0+22,y+5,9,12);}
     ellipse(176,34,26,7); disc(176,18,3);
     float k=seg(t,7.0f,9.0f); drawReaper((int)lerpf(210,140,k),150,true,sinf(k*PI),t);
     drawBitmap(*ba_art::heroFrames[0],18,150); drawTinyTorch(76,196,t);
-    if(t>7.5f)textC("Carry its last ember home.",104,224);
+    if(t>7.5f)textC("Carry its last ember home.",104,208);
   } else { // resolve: title fades in, torch matched, no jump
     float k=smooth(seg(t,9.0f,11.25f));
     drawBitmap(ba_art::title,0,0,k);
-    drawTinyTorch(54,158,t);
-    if(k>0.75f)textC("Circle to start",120,224);
+    drawTinyTorch(64,164,t);
+    if(k>0.75f){rect(120-textW("Circle to start")/2-4,221,textW("Circle to start")+8,12,false);
+      textC("Circle to start",120,224);}
   }
   text("SKIP: CIRCLE",6,228);
 }
@@ -485,6 +493,21 @@ void setup(){
   prefs.begin("bunny",true); bestM=prefs.getFloat("best",0); prefs.end();
   spi.begin(TFT_SCLK,-1,TFT_MOSI,-1);
   tft.init(240,240,SPI_MODE3); tft.setSPISpeed(40000000); tft.setRotation(2); tft.fillScreen(ST77XX_BLACK);
+  Serial.printf("Bunny's Ascent: GMT130 ST7789 240x240 CS=-1 DC=%d RST=%d BL=%d SCK=%d MOSI=%d mode3 40MHz rot2\n",
+                TFT_DC,TFT_RST,TFT_BL,TFT_SCLK,TFT_MOSI);
+  if(gpio_get_level((gpio_num_t)BOOT_GPIO)==0){ // hold BOOT at power-on: panel test pattern
+    clearFb(); frameRect(0,0,W,H); frameRect(4,4,W-8,H-8);
+    line(0,0,W-1,H-1); line(W-1,0,0,H-1); circle(120,120,60); disc(120,120,4);
+    textC("BUNNY'S ASCENT TEST",120,16,true,1);
+    textC("ABCDEFGHIJKLM",120,32,true,2); textC("NOPQRSTUVWXYZ",120,50,true,2);
+    textC("0123456789",120,68,true,2);
+    for(int i=0;i<5;i++)for(int y=0;y<18;y++)for(int x=0;x<40;x++)
+      ditherPx(20+i*42+x,190+y,0.15f+i*0.2f);
+    textC("RELEASE BOOT",120,216,true,1);
+    present();
+    while(gpio_get_level((gpio_num_t)BOOT_GPIO)==0)delay(20);
+    delay(300);
+  }
   resetRun(); screen=Screen::Intro; stateT=0;
   Serial.println("Bunny's Ascent ready");
 }
